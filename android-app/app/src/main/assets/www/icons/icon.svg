@@ -4,23 +4,11 @@
       <stop offset="0%" stop-color="#0f766e"/>
       <stop offset="100%" stop-color="#0d4f5c"/>
     </linearGradient>
-    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#5eead4"/>
-      <stop offset="100%" stop-color="#2dd4bf"/>
-    </linearGradient>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <!-- Subtle clinical grid ring -->
-  <circle cx="256" cy="256" r="184" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="4"/>
-  <!-- Medical book spine -->
-  <rect x="132" y="108" width="248" height="296" rx="34" fill="#ffffff" fill-opacity="0.96"/>
-  <rect x="132" y="108" width="44" height="296" rx="18" fill="#ccfbf1"/>
-  <!-- ECG / Heartbeat pulse line -->
-  <path d="M196 254 H232 L250 202 L274 304 L296 236 L312 254 H352" fill="none" stroke="#0f766e" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Clinical cross badge -->
-  <circle cx="352" cy="148" r="46" fill="url(#accent)"/>
-  <path d="M352 126 V170 M330 148 H374" stroke="#0b3b36" stroke-width="12" stroke-linecap="round"/>
-  <!-- Notebook lines -->
-  <rect x="202" y="336" width="136" height="12" rx="6" fill="#99f6e4"/>
-  <rect x="202" y="362" width="96" height="12" rx="6" fill="#cbd5e1"/>
+  <!-- Exact match to webpage brand-mark Heart-Pulse SVG -->
+  <g transform="translate(86, 92) scale(14.17)" fill="none" stroke="#5eead4" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+    <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" stroke="#ffffff" stroke-width="2.1"/>
+  </g>
 </svg>

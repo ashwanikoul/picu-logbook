@@ -58,8 +58,133 @@ const UI_ICONS = {
   download: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
   printer: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>`,
   heartPulse: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg>`,
+  palette: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
   shield: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>`
 };
+
+// ================= UI COLOR PALETTES & MATERIAL SYNC =================
+const COLOR_PALETTES = {
+  teal: {
+    name: 'Clinical Teal',
+    swatch: '#0f766e',
+    light: { primary: '#0f766e', hover: '#0d635d', soft: 'rgba(15, 118, 110, 0.11)', text: '#ffffff', heroStart: '#0f766e', heroEnd: '#0d4f5c', nightStart: '#0f172a', nightEnd: '#134e4a', fabStart: '#0f766e', fabEnd: '#14b8a6', brandIcon: '#5eead4' },
+    dark:  { primary: '#14b8a6', hover: '#2dd4bf', soft: 'rgba(20, 184, 166, 0.16)', text: '#042f2e', heroStart: '#0f766e', heroEnd: '#0d4f5c', nightStart: '#0c1527', nightEnd: '#113a3a', fabStart: '#0f766e', fabEnd: '#14b8a6', brandIcon: '#5eead4' }
+  },
+  ocean: {
+    name: 'Ocean Blue',
+    swatch: '#0369a1',
+    light: { primary: '#0369a1', hover: '#075985', soft: 'rgba(3, 105, 161, 0.11)', text: '#ffffff', heroStart: '#0369a1', heroEnd: '#1d4ed8', nightStart: '#0b132b', nightEnd: '#1e3a5f', fabStart: '#0369a1', fabEnd: '#0ea5e9', brandIcon: '#bae6fd' },
+    dark:  { primary: '#38bdf8', hover: '#7dd3fc', soft: 'rgba(56, 189, 248, 0.16)', text: '#082f49', heroStart: '#0369a1', heroEnd: '#1e40af', nightStart: '#091124', nightEnd: '#172554', fabStart: '#0284c7', fabEnd: '#38bdf8', brandIcon: '#bae6fd' }
+  },
+  indigo: {
+    name: 'Indigo Scrubs',
+    swatch: '#4338ca',
+    light: { primary: '#4338ca', hover: '#3730a3', soft: 'rgba(67, 56, 202, 0.11)', text: '#ffffff', heroStart: '#4338ca', heroEnd: '#6d28d9', nightStart: '#13112c', nightEnd: '#312e81', fabStart: '#4338ca', fabEnd: '#6366f1', brandIcon: '#c7d2fe' },
+    dark:  { primary: '#818cf8', hover: '#a5b4fc', soft: 'rgba(129, 140, 248, 0.16)', text: '#1e1b4b', heroStart: '#4338ca', heroEnd: '#5b21b6', nightStart: '#0f0e24', nightEnd: '#2e1065', fabStart: '#4f46e5', fabEnd: '#818cf8', brandIcon: '#c7d2fe' }
+  },
+  emerald: {
+    name: 'Emerald ICU',
+    swatch: '#047857',
+    light: { primary: '#047857', hover: '#065f46', soft: 'rgba(4, 120, 87, 0.11)', text: '#ffffff', heroStart: '#047857', heroEnd: '#0f766e', nightStart: '#081c15', nightEnd: '#14532d', fabStart: '#047857', fabEnd: '#10b981', brandIcon: '#a7f3d0' },
+    dark:  { primary: '#34d399', hover: '#6ee7b7', soft: 'rgba(52, 211, 153, 0.16)', text: '#022c22', heroStart: '#047857', heroEnd: '#065f46', nightStart: '#071712', nightEnd: '#064e3b', fabStart: '#059669', fabEnd: '#34d399', brandIcon: '#a7f3d0' }
+  },
+  rose: {
+    name: 'Rose Pulse',
+    swatch: '#be123c',
+    light: { primary: '#be123c', hover: '#9f1239', soft: 'rgba(190, 18, 60, 0.11)', text: '#ffffff', heroStart: '#be123c', heroEnd: '#9d174d', nightStart: '#1f0b14', nightEnd: '#4c0519', fabStart: '#be123c', fabEnd: '#f43f5e', brandIcon: '#fecdd3' },
+    dark:  { primary: '#fb7185', hover: '#fda4af', soft: 'rgba(251, 113, 133, 0.16)', text: '#4c0519', heroStart: '#be123c', heroEnd: '#881337', nightStart: '#190910', nightEnd: '#4c0519', fabStart: '#e11d48', fabEnd: '#fb7185', brandIcon: '#fecdd3' }
+  },
+  amber: {
+    name: 'Warm Amber',
+    swatch: '#b45309',
+    light: { primary: '#b45309', hover: '#92400e', soft: 'rgba(180, 83, 9, 0.12)', text: '#ffffff', heroStart: '#b45309', heroEnd: '#c2410c', nightStart: '#1c1208', nightEnd: '#451a03', fabStart: '#b45309', fabEnd: '#f59e0b', brandIcon: '#fde68a' },
+    dark:  { primary: '#fbbf24', hover: '#fcd34d', soft: 'rgba(251, 191, 36, 0.16)', text: '#451a03', heroStart: '#b45309', heroEnd: '#9a3412', nightStart: '#171007', nightEnd: '#451a03', fabStart: '#d97706', fabEnd: '#fbbf24', brandIcon: '#fde68a' }
+  },
+  slate: {
+    name: 'Slate Mono',
+    swatch: '#334155',
+    light: { primary: '#334155', hover: '#1e293b', soft: 'rgba(51, 65, 85, 0.12)', text: '#ffffff', heroStart: '#334155', heroEnd: '#0f172a', nightStart: '#090e1a', nightEnd: '#1e293b', fabStart: '#334155', fabEnd: '#475569', brandIcon: '#e2e8f0' },
+    dark:  { primary: '#cbd5e1', hover: '#f1f5f9', soft: 'rgba(203, 213, 225, 0.15)', text: '#0f172a', heroStart: '#334155', heroEnd: '#1e293b', nightStart: '#090e1a', nightEnd: '#1e293b', fabStart: '#475569', fabEnd: '#64748b', brandIcon: '#f8fafc' }
+  }
+};
+
+function hexToRgb(hex) {
+  const clean = String(hex || '').replace('#', '');
+  if (clean.length !== 6) return [15, 118, 110];
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16)
+  ];
+}
+
+function mixHex(hexA, hexB, weightB) {
+  const [r1, g1, b1] = hexToRgb(hexA);
+  const [r2, g2, b2] = hexToRgb(hexB);
+  const r = Math.round(r1 * (1 - weightB) + r2 * weightB);
+  const g = Math.round(g1 * (1 - weightB) + g2 * weightB);
+  const b = Math.round(b1 * (1 - weightB) + b2 * weightB);
+  return `#${[r, g, b].map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+function rgbStringToHex(rgbStr) {
+  const m = String(rgbStr || '').match(/rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)/i);
+  if (!m) return null;
+  return `#${[m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
+}
+
+function detectBrowserAccentHex() {
+  try {
+    const probe = document.createElement('span');
+    probe.style.color = 'AccentColor';
+    probe.style.display = 'none';
+    document.body.appendChild(probe);
+    const computed = getComputedStyle(probe).color;
+    probe.remove();
+    const hex = rgbStringToHex(computed);
+    // Ignore default black/white fallback if browser doesn't expose OS AccentColor
+    if (hex && hex !== '#000000' && hex !== '#ffffff') return hex;
+  } catch (_) {}
+  return null;
+}
+
+function buildMaterialPaletteFromSeed(seedHex, dark) {
+  const [r, g, b] = hexToRgb(seedHex);
+  const primary = dark ? mixHex(seedHex, '#ffffff', 0.35) : mixHex(seedHex, '#000000', 0.12);
+  const hover = dark ? mixHex(seedHex, '#ffffff', 0.5) : mixHex(seedHex, '#000000', 0.24);
+  const soft = `rgba(${r}, ${g}, ${b}, ${dark ? 0.2 : 0.12})`;
+  const text = dark ? mixHex(seedHex, '#000000', 0.82) : '#ffffff';
+  const heroStart = mixHex(seedHex, '#000000', 0.14);
+  const heroEnd = mixHex(seedHex, '#0f172a', 0.42);
+  const nightStart = '#0b1120';
+  const nightEnd = mixHex(seedHex, '#0b1120', 0.62);
+  return {
+    primary,
+    hover,
+    soft,
+    text,
+    heroStart,
+    heroEnd,
+    nightStart,
+    nightEnd,
+    fabStart: heroStart,
+    fabEnd: mixHex(seedHex, '#ffffff', 0.18),
+    brandIcon: mixHex(seedHex, '#ffffff', 0.72)
+  };
+}
+
+function getAndroidMaterialColors() {
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.getMaterialColors === 'function') {
+      const raw = window.AndroidBridge.getMaterialColors();
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.supported) return parsed;
+      }
+    }
+  } catch (_) {}
+  return null;
+}
 
 // ================= APP STATE =================
 const state = {
@@ -71,6 +196,8 @@ const state = {
   storageStats: { count: 0, jsonBytes: 0 },
   storagePersisted: false,
   syncing: false,
+  currentShift: 'Day',
+  materialSource: '', // 'android_you' | 'os_accent' | 'seed' | ''
   proceduresExpanded: true,
   // Logbook filters
   search: '',
@@ -150,10 +277,75 @@ function showToast(message, type = 'default') {
 }
 
 function applyTheme() {
-  const pref = state.settings?.theme || 'auto';
+  const s = state.settings || {};
+  const shift = detectCurrentShift();
+  state.currentShift = shift;
+
+  // Theme mode: 'light' | 'dark' | 'system' (legacy 'auto' treated as 'system')
+  const pref = s.theme === 'auto' ? 'system' : (s.theme || 'system');
   const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const isDark = pref === 'dark' || (pref === 'auto' && prefersDark);
+  const isDark = pref === 'dark' || (pref === 'system' && prefersDark);
   document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+
+  // Resolve palette: Material Colors Sync OR chosen UI Accent Color
+  let tokens;
+  state.materialSource = '';
+  if (s.materialSync) {
+    const androidMat = getAndroidMaterialColors();
+    if (androidMat) {
+      state.materialSource = 'android_you';
+      const primary = isDark ? androidMat.accent300 : androidMat.accent600;
+      const hover = isDark ? androidMat.accent200 : androidMat.accent700;
+      const [r, g, b] = hexToRgb(primary);
+      tokens = {
+        primary,
+        hover,
+        soft: `rgba(${r}, ${g}, ${b}, ${isDark ? 0.18 : 0.12})`,
+        text: isDark ? androidMat.accent900 : '#ffffff',
+        heroStart: androidMat.accent600,
+        heroEnd: androidMat.accent800,
+        nightStart: androidMat.neutral900 || '#0b1120',
+        nightEnd: androidMat.accent900,
+        fabStart: androidMat.accent600,
+        fabEnd: androidMat.accent400 || androidMat.accent300,
+        brandIcon: androidMat.accent100 || '#ffffff'
+      };
+    } else {
+      const osAccent = detectBrowserAccentHex();
+      const seed = osAccent || s.materialSeed || '#0f766e';
+      state.materialSource = osAccent ? 'os_accent' : 'seed';
+      tokens = buildMaterialPaletteFromSeed(seed, isDark);
+    }
+  } else {
+    const pal = COLOR_PALETTES[s.accentColor] || COLOR_PALETTES.teal;
+    tokens = isDark ? pal.dark : pal.light;
+  }
+
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty('--primary', tokens.primary);
+  rootStyle.setProperty('--primary-hover', tokens.hover);
+  rootStyle.setProperty('--primary-soft', tokens.soft);
+  rootStyle.setProperty('--primary-text', tokens.text);
+  rootStyle.setProperty('--hero-start', tokens.heroStart);
+  rootStyle.setProperty('--hero-end', tokens.heroEnd);
+  rootStyle.setProperty('--hero-night-start', tokens.nightStart);
+  rootStyle.setProperty('--hero-night-end', tokens.nightEnd);
+  rootStyle.setProperty('--fab-start', tokens.fabStart);
+  rootStyle.setProperty('--fab-end', tokens.fabEnd);
+  rootStyle.setProperty('--brand-start', tokens.heroStart);
+  rootStyle.setProperty('--brand-end', tokens.heroEnd);
+  rootStyle.setProperty('--brand-icon', tokens.brandIcon);
+
+  // Sync browser & Android status bar color dynamically
+  const statusHex = isDark ? '#090e1a' : tokens.heroStart;
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+    m.setAttribute('content', statusHex);
+  });
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.setStatusBarColor === 'function') {
+      window.AndroidBridge.setStatusBarColor(statusHex, isDark);
+    }
+  } catch (_) {}
 }
 
 function isDarkMode() {
@@ -247,9 +439,13 @@ function render() {
         `).join('')}
       </nav>
       <div class="sidebar-footer">
+        <button class="side-btn" data-action="open-appearance">
+          ${UI_ICONS.palette}
+          <span>UI &amp; Theme</span>
+        </button>
         <button class="side-btn" data-action="toggle-theme">
           ${dark ? UI_ICONS.sun : UI_ICONS.moon}
-          <span>${dark ? 'Day Mode' : 'Night Shift Mode'}</span>
+          <span>${dark ? 'Light Mode' : 'Dark Mode'}</span>
         </button>
       </div>
     </aside>
@@ -269,7 +465,10 @@ function render() {
               <span class="sync-dot ${syncPill.dotClass}"></span>
               <span>${esc(syncPill.label)}</span>
             </button>
-            <button class="icon-btn" data-action="toggle-theme" title="Toggle Night Shift Dark Mode" aria-label="Toggle theme">
+            <button class="icon-btn" data-action="open-appearance" title="UI Colors, Theme & Material Sync" aria-label="Appearance settings">
+              ${UI_ICONS.palette}
+            </button>
+            <button class="icon-btn" data-action="toggle-theme" title="Quick Toggle Light / Dark Mode" aria-label="Toggle theme">
               ${dark ? UI_ICONS.sun : UI_ICONS.moon}
             </button>
           </div>
@@ -318,9 +517,18 @@ function renderHome() {
     .filter((e) => e.category === 'academics' || e.category === 'research')
     .reduce((sum, e) => sum + (Number(e.data?.timeSpentMinutes) || 0), 0);
 
-  const shift = detectCurrentShift();
+  const shift = state.settings?.autoShiftMode === false
+    ? (state.settings?.defaultShiftMode === 'Night' ? 'Night' : 'Day')
+    : detectCurrentShift();
+  state.currentShift = shift;
+  const isNightShift = shift === 'Night';
   const hour = new Date().getHours();
-  const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const greet = isNightShift
+    ? 'Night Shift'
+    : (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening');
+  const shiftSub = isNightShift
+    ? 'Night shift mode (20:00 – 08:00) · Auto-switches to Day at 08:00'
+    : 'Day shift mode (08:00 – 20:00) · Auto-switches to Night at 20:00';
   const clinicianName = state.profile?.name ? `, ${state.profile.name.split(' ')[0]}` : '';
 
   const counts = {};
@@ -345,14 +553,14 @@ function renderHome() {
   `;
 
   return `
-    <section class="hero-card">
+    <section class="hero-card ${isNightShift ? 'shift-night' : 'shift-day'}">
       <div class="hero-top">
         <div>
           <h1 class="hero-greeting">${greet}${esc(clinicianName)}</h1>
-          <p class="hero-sub">Tap any procedure, case, or learning tile below to log in seconds.</p>
+          <p class="hero-sub">${esc(shiftSub)}</p>
         </div>
         <div class="shift-badge">
-          ${shift === 'Day' ? '☀ Day Shift' : '☾ Night Shift'}
+          ${isNightShift ? '☾ Night Shift' : '☀ Day Shift'}
         </div>
       </div>
       <div class="hero-stats">
@@ -370,19 +578,10 @@ function renderHome() {
         </div>
         <div class="hero-stat">
           <div class="hero-stat-num">${(cpdMins / 60).toFixed(1)}h</div>
-          <div class="hero-stat-lbl">CPD & QI</div>
+          <div class="hero-stat-lbl">CPD &amp; QI</div>
         </div>
       </div>
     </section>
-
-    ${state.entries.length === 0 ? `
-      <div class="info-banner">
-        <div>
-          <strong>Welcome to PICU Logbook</strong> — all 13 Notion template databases are ready offline. Want to preview with sample pediatric ICU entries?
-        </div>
-        <button class="btn btn-primary btn-sm" data-action="load-samples">Load Sample Cases</button>
-      </div>
-    ` : ''}
 
     ${hasSamples ? `
       <div class="info-banner warning">
@@ -731,6 +930,78 @@ function renderPortfolio() {
   `;
 }
 
+function renderAppearanceControls() {
+  const s = state.settings || {};
+  const themePref = s.theme === 'auto' ? 'system' : (s.theme || 'system');
+  const activeAccent = s.accentColor || 'teal';
+  const matSync = Boolean(s.materialSync);
+  const autoShift = s.autoShiftMode !== false;
+
+  const matBadge = matSync
+    ? (state.materialSource === 'android_you'
+        ? 'Android Material You Synced'
+        : state.materialSource === 'os_accent'
+          ? 'System Accent Synced'
+          : 'Material 3 Tonal Active')
+    : 'Custom Palette';
+
+  return `
+    <div style="margin-bottom:14px">
+      <div class="field-label" style="margin-bottom:7px">Theme Mode</div>
+      <div class="segmented" role="radiogroup" aria-label="Theme Mode">
+        ${[
+          ['light', '☀ Light'],
+          ['dark', '☾ Dark'],
+          ['system', '◐ System']
+        ].map(([id, label]) => `
+          <button type="button" class="seg-btn ${themePref === id ? 'active' : ''}" data-set-theme="${id}">${label}</button>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <strong>Auto Day / Night Shift Homepage (8 AM / 8 PM)</strong>
+        <span>Automatically switches homepage &amp; default shift to Day at 08:00 and Night at 20:00</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="toggle-autoshift" ${autoShift ? 'checked' : ''} />
+        <span class="switch-slider"></span>
+      </label>
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <strong>Material Colors Sync</strong>
+        <span>${isAndroidApp() ? 'Sync live Android 12+ Material You wallpaper colors' : 'Sync OS Material / system accent color dynamically'} (${esc(matBadge)})</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="toggle-material-sync" ${matSync ? 'checked' : ''} />
+        <span class="switch-slider"></span>
+      </label>
+    </div>
+
+    ${matSync && state.materialSource !== 'android_you' ? `
+      <div style="margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--bg-subtle);display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <span style="font-size:12.5px;color:var(--text-secondary)">Material 3 Seed Color (Web / iOS fallback)</span>
+        <input type="color" id="material-seed-picker" value="${esc(s.materialSeed || '#0f766e')}" style="width:40px;height:32px;border:none;background:transparent;cursor:pointer" />
+      </div>
+    ` : ''}
+
+    <div style="margin-top:12px;${matSync ? 'opacity:0.45;pointer-events:none' : ''}">
+      <div class="field-label">UI Accent Color</div>
+      <div class="swatch-grid">
+        ${Object.entries(COLOR_PALETTES).map(([id, pal]) => `
+          <button type="button" class="color-swatch ${activeAccent === id ? 'active' : ''}" data-set-accent="${id}">
+            <span class="swatch-dot" style="background:${pal.swatch}"></span>
+            <span>${esc(pal.name)}</span>
+          </button>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
 // ================= RENDERING: ACCOUNT & CLOUD SYNC =================
 
 function renderAccount() {
@@ -741,6 +1012,17 @@ function renderAccount() {
   const currentOrigin = window.location.origin;
 
   return `
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h3 class="panel-title">Appearance, Theme &amp; Shift Mode</h3>
+          <p class="panel-sub">Customize Light/Dark/System theme, UI color palettes, Material You sync, and 8 AM / 8 PM shift switching.</p>
+        </div>
+        <span class="provider-badge connected">${esc(state.currentShift)} Shift</span>
+      </div>
+      ${renderAppearanceControls()}
+    </section>
+
     <section class="panel">
       <div class="panel-header">
         <div style="display:flex;align-items:center;gap:12px">
@@ -1005,6 +1287,26 @@ function renderModal() {
               <button type="submit" class="btn btn-primary">${isEdit ? 'Update Entry' : 'Save Entry'}</button>
             </div>
           </form>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (state.modal.type === 'appearance') {
+    root.innerHTML = `
+      <div class="modal-backdrop" data-close-modal="true">
+        <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Appearance and Theme Settings">
+          <div class="modal-header">
+            <h3 class="modal-title">UI Colors &amp; Theme</h3>
+            <button class="icon-btn" data-action="close-modal" aria-label="Close">${UI_ICONS.close}</button>
+          </div>
+          <div class="modal-body">
+            ${renderAppearanceControls()}
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-primary" data-action="close-modal">Done</button>
+          </div>
         </div>
       </div>
     `;
@@ -1473,12 +1775,35 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  // Theme & Accent color selectors
+  if (target.dataset.setTheme) {
+    const nextTheme = target.dataset.setTheme;
+    await saveSettings({ theme: nextTheme });
+    state.settings = { ...state.settings, theme: nextTheme };
+    applyTheme();
+    render();
+    showToast(`Theme set to ${nextTheme.charAt(0).toUpperCase() + nextTheme.slice(1)}`);
+    return;
+  }
+  if (target.dataset.setAccent) {
+    const nextAccent = target.dataset.setAccent;
+    await saveSettings({ accentColor: nextAccent, materialSync: false });
+    state.settings = { ...state.settings, accentColor: nextAccent, materialSync: false };
+    applyTheme();
+    render();
+    showToast(`Accent set to ${COLOR_PALETTES[nextAccent]?.name || nextAccent}`);
+    return;
+  }
+
   // Named actions
   const action = target.dataset.action;
   if (!action) return;
 
   if (action === 'open-picker') {
     state.modal = { type: 'picker' };
+    renderModal();
+  } else if (action === 'open-appearance') {
+    state.modal = { type: 'appearance' };
     renderModal();
   } else if (action === 'close-modal') {
     state.modal = null;
@@ -1643,6 +1968,32 @@ document.addEventListener('change', async (e) => {
     return;
   }
 
+  if (el.id === 'toggle-material-sync') {
+    await saveSettings({ materialSync: el.checked });
+    state.settings = { ...state.settings, materialSync: el.checked };
+    applyTheme();
+    render();
+    showToast(el.checked ? 'Material Colors Sync enabled' : 'Using custom UI color palette');
+    return;
+  }
+
+  if (el.id === 'toggle-autoshift') {
+    await saveSettings({ autoShiftMode: el.checked });
+    state.settings = { ...state.settings, autoShiftMode: el.checked };
+    applyTheme();
+    render();
+    showToast(el.checked ? 'Auto 8 AM / 8 PM Day & Night shift enabled' : 'Auto shift switch paused');
+    return;
+  }
+
+  if (el.id === 'material-seed-picker') {
+    await saveSettings({ materialSeed: el.value, materialSync: true });
+    state.settings = { ...state.settings, materialSeed: el.value, materialSync: true };
+    applyTheme();
+    render();
+    return;
+  }
+
   if ((el.id === 'icloud-import-input' || el.id === 'android-import-input') && el.files?.[0]) {
     try {
       const res = await runWithSyncSpinner(() => importAndMergeFromFile(el.files[0]));
@@ -1713,6 +2064,31 @@ async function boot() {
     } catch (_) {}
   }
   await reloadAll();
+
+  // Live listeners for OS theme changes & automatic 8:00 AM / 8:00 PM Day/Night shift switch
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSystemThemeChange = () => {
+      if ((state.settings?.theme || 'system') === 'system') {
+        applyTheme();
+        render();
+      }
+    };
+    if (mq.addEventListener) mq.addEventListener('change', onSystemThemeChange);
+  }
+
+  const checkShiftBoundary = () => {
+    const latestShift = detectCurrentShift();
+    if (state.settings?.autoShiftMode !== false && latestShift !== state.currentShift) {
+      state.currentShift = latestShift;
+      applyTheme();
+      render();
+    }
+  };
+  setInterval(checkShiftBoundary, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkShiftBoundary();
+  });
 
   // Support PWA / Android App Shortcuts (?quick=airway, etc.)
   const params = new URLSearchParams(window.location.search);

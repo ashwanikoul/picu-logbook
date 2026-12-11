@@ -14,6 +14,15 @@
   --primary-hover: #0d635d;
   --primary-soft: rgba(15, 118, 110, 0.11);
   --primary-text: #ffffff;
+  --hero-start: #0f766e;
+  --hero-end: #0d4f5c;
+  --hero-night-start: #0f172a;
+  --hero-night-end: #134e4a;
+  --fab-start: #0f766e;
+  --fab-end: #14b8a6;
+  --brand-start: #0f766e;
+  --brand-end: #0d4f5c;
+  --brand-icon: #5eead4;
   --danger: #dc2626;
   --danger-soft: rgba(220, 38, 38, 0.1);
   --success: #059669;
@@ -153,11 +162,11 @@ button {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #0f766e, #0d4f5c);
+  background: linear-gradient(135deg, var(--brand-start), var(--brand-end));
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #5eead4;
+  color: var(--brand-icon);
   flex-shrink: 0;
   box-shadow: var(--shadow-sm);
 }
@@ -185,20 +194,23 @@ button {
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .sync-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 11px;
+  padding: 6px 10px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--bg-elevated);
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: all 0.15s ease;
 }
 
@@ -302,7 +314,7 @@ button {
   margin: -18px auto 0;
   border-radius: 16px;
   border: none;
-  background: linear-gradient(135deg, #0f766e, #14b8a6);
+  background: linear-gradient(135deg, var(--fab-start), var(--fab-end));
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -451,7 +463,7 @@ button {
 /* ================= CARDS & TYPOGRAPHY ================= */
 
 .hero-card {
-  background: linear-gradient(135deg, #0f766e 0%, #0d4f5c 100%);
+  background: linear-gradient(135deg, var(--hero-start) 0%, var(--hero-end) 100%);
   color: #ffffff;
   border-radius: var(--radius-lg);
   padding: 20px;
@@ -459,6 +471,120 @@ button {
   position: relative;
   overflow: hidden;
   box-shadow: var(--shadow-md);
+  transition: background 0.3s ease;
+}
+
+.hero-card.shift-night {
+  background: linear-gradient(135deg, var(--hero-night-start) 0%, var(--hero-night-end) 100%);
+}
+
+/* Color & Theme Swatch Controls */
+.swatch-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.color-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px 7px 8px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+
+.color-swatch:hover {
+  border-color: var(--border-strong);
+}
+
+.color-swatch.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.swatch-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.toggle-row:first-of-type {
+  border-top: none;
+  padding-top: 4px;
+}
+
+.toggle-info strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.toggle-info span {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.switch-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--border-strong);
+  transition: background 0.2s ease;
+  cursor: pointer;
+}
+
+.switch-slider::before {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s ease;
+}
+
+.switch input:checked + .switch-slider {
+  background: var(--primary);
+}
+
+.switch input:checked + .switch-slider::before {
+  transform: translateX(18px);
 }
 
 .hero-card::after {

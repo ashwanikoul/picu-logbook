@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.print.PrintAttributes
 import android.print.PrintManager
@@ -24,9 +25,11 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 
 class MainActivity : AppCompatActivity() {
@@ -250,6 +253,53 @@ class MainActivity : AppCompatActivity() {
     }
 
     inner class AndroidBridge {
+
+        @JavascriptInterface
+        fun getMaterialColors(): String {
+            val json = JSONObject()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                fun colorHex(resId: Int): String {
+                    val c = ContextCompat.getColor(this@MainActivity, resId)
+                    return String.format("#%06X", 0xFFFFFF and c)
+                }
+                json.put("supported", true)
+                json.put("accent100", colorHex(android.R.color.system_accent1_100))
+                json.put("accent200", colorHex(android.R.color.system_accent1_200))
+                json.put("accent300", colorHex(android.R.color.system_accent1_300))
+                json.put("accent400", colorHex(android.R.color.system_accent1_400))
+                json.put("accent600", colorHex(android.R.color.system_accent1_600))
+                json.put("accent700", colorHex(android.R.color.system_accent1_700))
+                json.put("accent800", colorHex(android.R.color.system_accent1_800))
+                json.put("accent900", colorHex(android.R.color.system_accent1_900))
+                json.put("neutral900", colorHex(android.R.color.system_neutral1_900))
+            } else {
+                json.put("supported", false)
+            }
+            return json.toString()
+        }
+
+        @JavascriptInterface
+        fun setStatusBarColor(hexColor: String, isDarkSurface: Boolean) {
+            runOnUiThread {
+                try {
+                    val parsed = Color.parseColor(hexColor)
+                    val style = if (isDarkSurface) {
+                        SystemBarStyle.dark(parsed)
+                    } else {
+                        SystemBarStyle.dark(parsed)
+                    }
+                    enableEdgeToEdge(
+                        statusBarStyle = style,
+                        navigationBarStyle = if (isDarkSurface) {
+                            SystemBarStyle.dark(Color.parseColor("#090E1A"))
+                        } else {
+                            SystemBarStyle.light(Color.parseColor("#FFFFFF"), Color.parseColor("#090E1A"))
+                        }
+                    )
+                } catch (_: Exception) {
+                }
+            }
+        }
 
         @JavascriptInterface
         fun saveFile(filename: String, mimeType: String, content: String) {

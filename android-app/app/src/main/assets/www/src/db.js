@@ -229,7 +229,11 @@ export async function markLocalDirty() {
 export async function getSettings() {
   const stored = await getMeta('settings', null);
   return {
-    theme: 'auto', // 'light' | 'dark' | 'auto'
+    theme: 'system', // 'light' | 'dark' | 'system'
+    accentColor: 'teal', // 'teal' | 'ocean' | 'indigo' | 'emerald' | 'rose' | 'amber' | 'slate'
+    materialSync: false, // Sync Android Material You / OS dynamic accent color
+    materialSeed: '#0f766e', // Fallback Material 3 seed color on web/iOS
+    autoShiftMode: true, // Auto-switch homepage (and shift theme) at 8:00 AM / 8:00 PM
     defaultShiftMode: 'auto', // 'auto' | 'Day' | 'Night'
     ...stored
   };
