@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f766e" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PICU Logbook" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="description" content="Pediatric Intensive Care Unit daily clinical logbook for procedures, cases, transports, and learning portfolio with local, Google Drive, and iCloud sync." />
+  <title>PICU Logbook</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <div class="boot-screen">
+      <div class="boot-spinner"></div>
+      <p>Loading PICU Logbook...</p>
+    </div>
+  </div>
+
+  <!-- Toast container -->
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <!-- Modal / Bottom Sheet container -->
+  <div id="modal-root"></div>
+
+  <!-- Dedicated printable ARCP report container (works in iOS standalone PWA & Android WebView) -->
+  <div id="print-root" class="print-root" aria-hidden="true"></div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

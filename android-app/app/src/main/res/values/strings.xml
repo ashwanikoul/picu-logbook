@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">PICU Logbook</string>
+    <string name="shortcut_airway_short">Airway</string>
+    <string name="shortcut_airway_long">Log Airway Procedure</string>
+    <string name="shortcut_case_short">Case Review</string>
+    <string name="shortcut_case_long">Log Case Review</string>
+    <string name="shortcut_cvc_short">CVC / Vascath</string>
+    <string name="shortcut_cvc_long">Log Vascular Access</string>
+</resources>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_airway"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_airway_short"
+        android:shortcutLongLabel="@string/shortcut_airway_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.piculogbook.app"
+            android:targetClass="com.piculogbook.app.MainActivity">
+            <extra android:name="quick_category" android:value="airway" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="quick_case"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_case_short"
+        android:shortcutLongLabel="@string/shortcut_case_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.piculogbook.app"
+            android:targetClass="com.piculogbook.app.MainActivity">
+            <extra android:name="quick_category" android:value="case_reviews" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="quick_cvc"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_cvc_short"
+        android:shortcutLongLabel="@string/shortcut_cvc_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.piculogbook.app"
+            android:targetClass="com.piculogbook.app.MainActivity">
+            <extra android:name="quick_category" android:value="vascular_access" />
+        </intent>
+    </shortcut>
+</shortcuts>
