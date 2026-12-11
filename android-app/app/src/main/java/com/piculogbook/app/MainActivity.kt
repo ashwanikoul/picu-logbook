@@ -34,6 +34,7 @@ import java.nio.charset.StandardCharsets
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var rootView: FrameLayout
     private lateinit var webView: WebView
     private var printWebView: WebView? = null
 
@@ -100,6 +101,7 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
+        rootView = root
 
         webView = WebView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
@@ -283,13 +285,9 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 try {
                     val parsed = Color.parseColor(hexColor)
-                    val style = if (isDarkSurface) {
-                        SystemBarStyle.dark(parsed)
-                    } else {
-                        SystemBarStyle.dark(parsed)
-                    }
+                    rootView.setBackgroundColor(parsed)
                     enableEdgeToEdge(
-                        statusBarStyle = style,
+                        statusBarStyle = SystemBarStyle.dark(parsed),
                         navigationBarStyle = if (isDarkSurface) {
                             SystemBarStyle.dark(Color.parseColor("#090E1A"))
                         } else {

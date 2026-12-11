@@ -970,6 +970,15 @@ function renderAppearanceControls() {
       </label>
     </div>
 
+    ${!autoShift ? `
+      <div style="margin:6px 0 10px">
+        <div class="segmented" role="radiogroup" aria-label="Manual Homepage Shift">
+          <button type="button" class="seg-btn ${s.defaultShiftMode !== 'Night' ? 'active' : ''}" data-set-shift="Day">☀ Day Shift</button>
+          <button type="button" class="seg-btn ${s.defaultShiftMode === 'Night' ? 'active' : ''}" data-set-shift="Night">☾ Night Shift</button>
+        </div>
+      </div>
+    ` : ''}
+
     <div class="toggle-row">
       <div class="toggle-info">
         <strong>Material Colors Sync</strong>
@@ -1536,12 +1545,12 @@ function openFormForCategory(categoryId, existingEntry = null, duplicate = false
     draft = JSON.parse(JSON.stringify(existingEntry.data || {}));
     if (duplicate) {
       draft.date = getTodayISO();
-      draft.shift = detectCurrentShift();
+      draft.shift = state.currentShift || detectCurrentShift();
     }
   } else {
     draft = {
       date: getTodayISO(),
-      shift: detectCurrentShift(),
+      shift: state.currentShift || detectCurrentShift(),
       ageUnit: 'Months'
     };
     if (cat.id === 'academics') {
@@ -1792,6 +1801,15 @@ document.addEventListener('click', async (e) => {
     applyTheme();
     render();
     showToast(`Accent set to ${COLOR_PALETTES[nextAccent]?.name || nextAccent}`);
+    return;
+  }
+  if (target.dataset.setShift) {
+    const nextShift = target.dataset.setShift;
+    await saveSettings({ defaultShiftMode: nextShift, autoShiftMode: false });
+    state.settings = { ...state.settings, defaultShiftMode: nextShift, autoShiftMode: false };
+    applyTheme();
+    render();
+    showToast(`Homepage switched to ${nextShift} Shift`);
     return;
   }
 
