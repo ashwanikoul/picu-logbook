@@ -1641,7 +1641,7 @@ function openFormForCategory(categoryId, existingEntry = null, duplicate = false
       shift: state.currentShift || detectCurrentShift(),
       ageUnit: 'Months'
     };
-    if (cat.id === 'academics') {
+    if (cat.id === 'academics' || cat.id === 'transports') {
       const now = new Date();
       draft.time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     }

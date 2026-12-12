@@ -550,43 +550,180 @@ export const CATEGORIES = [
     softBg: 'rgba(22, 163, 74, 0.12)',
     icon: 'ambulance',
     notionTitle: 'Transports',
-    summaryFields: ['transportType', 'supervision', 'organSystems'],
+    summaryFields: ['transportType', 'transportMethod', 'pccLevel', 'outcome', 'supervision'],
     fields: [
-      ...clinicalPatientFields('Diagnosis', 'e.g. Status asthmaticus retrieval, Neonatal duct-dependent lesion'),
+      { key: 'date', label: 'Date', type: 'date', required: true },
+      { key: 'time', label: 'Time', type: 'time' },
+      { key: 'shift', label: 'Shift', type: 'select', options: SHIFTS, chips: true },
+      {
+        key: 'pccReferralNumber',
+        label: 'PCC Referral Number',
+        type: 'text',
+        placeholder: 'e.g. PCC-2026-0412 (non-PHI log ID)'
+      },
+      {
+        key: 'referralType',
+        label: 'Type of Referral',
+        type: 'select',
+        options: ['Retrieval / Transfer', 'Advice Only', 'Repatriation', 'Bed Request', 'ECMO Referral', 'Neonatal / Cardiac'],
+        chips: true,
+        fullWidth: true
+      },
+      { key: 'ageGroup', label: 'Age', type: 'age_compound', units: AGE_UNITS },
+      { key: 'weight', label: 'Weight (kg)', type: 'number', step: '0.1', min: '0', placeholder: 'e.g. 14.5' },
       {
         key: 'transportType',
-        label: 'Transport Type',
+        label: 'Type of Transfer',
         type: 'select',
-        options: ['DGH - PICU', 'PICU - PICU', 'PICU - DGH', 'DGH - DGH', 'Inter-Hospital'],
+        options: ['DGH - PICU', 'PICU - PICU', 'PICU - DGH (Repatriation)', 'DGH - DGH', 'Inter-Hospital', 'Time Critical', 'Elective'],
         chips: true,
         fullWidth: true
       },
       {
-        key: 'supervision',
-        label: 'Supervision',
+        key: 'transportMethod',
+        label: 'Transport Method',
         type: 'select',
-        options: ['Direct', 'Distant'],
-        chips: true
-      },
-      {
-        key: 'organSystems',
-        label: 'Organ Systems',
-        type: 'multi_select',
-        options: ['Respiratory', 'Cardiovascular', 'Neurology', 'Renal', 'Infection', 'Hematology', 'Oncology', 'ECMO'],
+        options: ['Road Ambulance', 'Helicopter (Air)', 'Fixed Wing (Air)', 'Local Team Transfer', 'Internal / Walking'],
+        chips: true,
         fullWidth: true
       },
       {
-        key: 'proceduresByLocal',
-        label: 'Procedures by Local Team',
+        key: 'destination',
+        label: 'Destination',
+        type: 'text',
+        placeholder: 'e.g. Regional PICU / Cardiac ICU / Local DGH',
+        fullWidth: true
+      },
+      {
+        key: 'organSystems',
+        label: 'Diagnosis Category / Organ Systems',
         type: 'multi_select',
-        options: ['Intubation', 'Central line', 'Inotropes'],
+        options: ['Respiratory', 'Cardiovascular', 'Neurology', 'Renal', 'Infection', 'Trauma', 'Surgical', 'Metabolic / Endocrine', 'Hematology', 'Oncology', 'ECMO'],
+        fullWidth: true
+      },
+      { key: 'title', label: 'Diagnosis', type: 'text', required: true, placeholder: 'e.g. Refractory status asthmaticus, Duct-dependent CHD', fullWidth: true },
+      {
+        key: 'pccLevel',
+        label: 'PCC Level',
+        type: 'select',
+        options: ['Level 1 (Basic)', 'Level 2 (HDU)', 'Level 3 (ICU)', 'Level 3+ (ECMO / Specialist)'],
+        chips: true,
+        fullWidth: true
+      },
+      {
+        key: 'managementAdvice',
+        label: 'Management Advice Given / Decisions',
+        type: 'textarea',
+        placeholder: 'Stabilisation advice, intubation/ventilation targets, fluid & vasoactive decisions...',
+        fullWidth: true
+      },
+      {
+        key: 'respiratorySupport',
+        label: 'Respiratory Support',
+        type: 'multi_select',
+        options: ['Self-ventilating', 'Low-flow O2', 'High-flow (HFNC)', 'CPAP / BiPAP (NIV)', 'Intubated / Conventional', 'Tracheostomy Vent', 'HFOV', 'iNO'],
+        fullWidth: true
+      },
+      {
+        key: 'cardiovascularSupport',
+        label: 'Cardiovascular Support',
+        type: 'multi_select',
+        options: ['None', 'Fluid Boluses', 'Peripheral Inotropes', 'Central Inotropes / Vasopressors', 'Prostaglandin (PGE1)', 'Antiarrhythmics', 'ECMO'],
         fullWidth: true
       },
       {
         key: 'proceduresByTransportTeam',
-        label: 'Procedures by Transport Team',
+        label: 'Procedures (Transport Team)',
         type: 'multi_select',
-        options: ['Intubation', 'Central line', 'Inotropes', 'Chest drain'],
+        options: ['Intubation', 'Central line', 'Insertion arterial line', 'Inotropes', 'Chest drain', 'IO access', 'Peripheral IV', 'Cardioversion', 'None'],
+        fullWidth: true
+      },
+      {
+        key: 'proceduresByLocal',
+        label: 'Procedures (Local Team)',
+        type: 'multi_select',
+        options: ['Intubation', 'Central line', 'Insertion arterial line', 'Inotropes', 'Chest drain', 'IO access', 'None'],
+        fullWidth: true
+      },
+      {
+        key: 'procedureRole',
+        label: 'Procedure Role (Assisted / Performed / Supervised)',
+        type: 'select',
+        options: ['Performed', 'Assisted', 'Supervised', 'Observed', 'N/A'],
+        chips: true,
+        fullWidth: true
+      },
+      {
+        key: 'sedationInfusion',
+        label: 'Sedation Infusion',
+        type: 'multi_select',
+        options: ['None', 'Morphine', 'Fentanyl', 'Midazolam', 'Ketamine', 'Propofol', 'Dexmedetomidine', 'Muscle Relaxant'],
+        fullWidth: true
+      },
+      {
+        key: 'cpr',
+        label: 'CPR',
+        type: 'select',
+        options: ['No', 'Yes - Pre-arrival', 'Yes - Stabilisation', 'Yes - En Route'],
+        chips: true,
+        fullWidth: true
+      },
+      {
+        key: 'safeguardingDocumented',
+        label: 'Safeguarding Concerns Documented',
+        type: 'select',
+        options: ['No', 'Yes - Documented', 'N/A'],
+        chips: true
+      },
+      {
+        key: 'supervision',
+        label: 'Level of Supervision',
+        type: 'select',
+        options: ['Direct', 'Distant', 'Independent', 'Consultant Present', 'Supervising Trainee'],
+        chips: true,
+        fullWidth: true
+      },
+      {
+        key: 'bloodProducts',
+        label: 'Blood Products',
+        type: 'multi_select',
+        options: ['None', 'PRBC', 'FFP', 'Platelets', 'Cryoprecipitate', 'Major Haemorrhage Protocol'],
+        fullWidth: true
+      },
+      {
+        key: 'outcome',
+        label: 'Outcome (Alive or Died)',
+        type: 'select',
+        options: ['Alive', 'Died', 'Ongoing / Unknown'],
+        chips: true,
+        fullWidth: true
+      },
+      {
+        key: 'incidents',
+        label: 'Problems Encountered / Incidents',
+        type: 'textarea',
+        placeholder: 'Equipment issues, clinical deterioration en route, handover delays (or None)...',
+        fullWidth: true
+      },
+      {
+        key: 'sleLink',
+        label: 'Link to Supervised Learning Events (SLE)',
+        type: 'text',
+        placeholder: 'ePortfolio URL or SLE reference (e.g. CBD #12 / DOPS)',
+        fullWidth: true
+      },
+      {
+        key: 'assessmentType',
+        label: 'Assessment / Passport Type',
+        type: 'multi_select',
+        options: [
+          'Assessment completed in ePortfolio',
+          'Assessment completed in PCCS Transport Passport',
+          'CBD',
+          'Mini-CEX',
+          'DOPS',
+          'ACES'
+        ],
         fullWidth: true
       },
       {
@@ -602,15 +739,8 @@ export const CATEGORIES = [
         placeholder: 'Driver / crew name'
       },
       {
-        key: 'incidents',
-        label: 'Incidents',
-        type: 'textarea',
-        placeholder: 'Equipment issues, clinical deterioration en route, handover delays (or None)...',
-        fullWidth: true
-      },
-      {
         key: 'notes',
-        label: 'Notes & Reflection',
+        label: 'Additional Notes & Reflection',
         type: 'textarea',
         placeholder: 'Stabilisation summary, ventilation settings, handover learning...',
         fullWidth: true
@@ -982,19 +1112,36 @@ export function buildSampleEntries() {
       data: {
         title: 'Refractory Status Asthmaticus',
         date: fmt(2),
+        time: '22:15',
         shift: 'Night',
+        pccReferralNumber: 'PCC-2026-0842',
+        referralType: 'Retrieval / Transfer',
         age: 6,
         ageUnit: 'Years',
         weight: 21,
         transportType: 'DGH - PICU',
-        supervision: 'Distant',
+        transportMethod: 'Road Ambulance',
+        destination: 'Regional PICU',
+        pccLevel: 'Level 3 (ICU)',
+        managementAdvice: 'Permissive hypercapnia (I:E 1:4), IV aminophylline + ketamine infusion, magnesium bolus prior to transfer.',
+        respiratorySupport: ['Intubated / Conventional'],
+        cardiovascularSupport: ['Fluid Boluses', 'Peripheral Inotropes'],
         organSystems: ['Respiratory'],
         proceduresByLocal: ['Intubation'],
-        proceduresByTransportTeam: ['Central line', 'Inotropes'],
+        proceduresByTransportTeam: ['Central line', 'Insertion arterial line', 'Inotropes'],
+        procedureRole: 'Performed',
+        sedationInfusion: ['Morphine', 'Ketamine', 'Muscle Relaxant'],
+        cpr: 'No',
+        safeguardingDocumented: 'No',
+        supervision: 'Distant',
+        bloodProducts: ['None'],
+        outcome: 'Alive',
+        sleLink: 'CBD-2026-14',
+        assessmentType: ['Assessment completed in PCCS Transport Passport'],
         nurse: 'S. Patel',
         driver: 'M. Evans',
         incidents: 'None',
-        notes: 'Transitioned to permissive hypercapnia with prolonged expiratory time (I:E 1:4) and IV aminophylline + ketamine infusion.'
+        notes: 'Smooth stabilisation and transfer; improved air entry on arrival to PICU.'
       }
     },
     {
