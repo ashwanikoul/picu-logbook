@@ -1,10 +1,10 @@
-const CACHE_NAME = 'picu-logbook-v8';
+const CACHE_NAME = 'picu-logbook-v9';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
+  './styles.css?v=1.4.1',
   './manifest.webmanifest',
-  './icons/icon.svg',
+  './icons/icon.svg?v=1.4.1',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
@@ -13,7 +13,7 @@ const ASSETS = [
   './src/db.js',
   './src/sync.js',
   './src/export.js',
-  './src/app.js'
+  './src/app.js?v=1.4.1'
 ];
 
 self.addEventListener('install', (event) => {
@@ -38,35 +38,24 @@ self.addEventListener('fetch', (event) => {
   // Never intercept external OAuth / Google Drive / Apple CloudKit API calls
   if (url.origin !== self.location.origin) return;
 
-  // Navigation requests: network-first with cached index.html fallback for offline launch
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match('./index.html'))
-    );
-    return;
-  }
-
-  // Static assets: stale-while-revalidate
+  // Network-first with offline cache fallback so GitHub Pages updates appear immediately when online
+  // while still working 100% offline in hospital PICU bays
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const fetchPromise = fetch(request)
-        .then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || fetchPromise;
-    })
+    fetch(request, { cache: 'no-cache' })
+      .then((response) => {
+        if (response && response.status === 200 && response.type === 'basic') {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })
+      .catch(async () => {
+        const cached = await caches.match(request);
+        if (cached) return cached;
+        if (request.mode === 'navigate') {
+          return caches.match('./index.html');
+        }
+        return new Response('Offline', { status: 503 });
+      })
   );
 });

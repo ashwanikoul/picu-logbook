@@ -2164,7 +2164,16 @@ async function boot() {
     document.documentElement.classList.add('android-app');
   }
   if ('serviceWorker' in navigator && !isAndroidApp()) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    let swReloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!swReloaded) {
+        swReloaded = true;
+        window.location.reload();
+      }
+    });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {});
   }
   // Request persistent storage to protect iOS Safari / Android WebView IndexedDB from eviction
   if (navigator.storage && navigator.storage.persist) {
