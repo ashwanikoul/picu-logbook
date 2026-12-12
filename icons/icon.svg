@@ -1,28 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#2c303a"/>
-      <stop offset="100%" stop-color="#1e2128"/>
+    <linearGradient id="m3bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14b8a6"/>
+      <stop offset="100%" stop-color="#0f766e"/>
     </linearGradient>
-    <linearGradient id="cyanO" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#00baf8"/>
-      <stop offset="100%" stop-color="#0eb2eb"/>
-    </linearGradient>
+    <clipPath id="sq">
+      <rect width="100" height="100" rx="26"/>
+    </clipPath>
   </defs>
-  <!-- iOS / Material squircle container -->
-  <rect width="100" height="100" rx="22" fill="url(#bg)"/>
-  <!-- Bold L -->
-  <path fill="#ffffff" d="M16.5,25 H21.6 V43.1 H31.2 V48 H16.5 Z"/>
-  <!-- Bold Cyan O -->
-  <circle cx="46" cy="36.5" r="9" fill="none" stroke="url(#cyanO)" stroke-width="5"/>
-  <!-- Bold G (crisp circular arc + crossbar) -->
-  <path fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="butt" d="M79.1,30.96 A9,9 0 1 0 80.97,37.28"/>
-  <path fill="#ffffff" d="M72.5,35.4 H83.5 V39.8 H72.5 Z"/>
-  <!-- Thin geometric B -->
-  <path fill="none" stroke="#ffffff" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="M17.5,57.2 V74.6 M17.5,57.2 H23 A4.3,4.3 0 0 1 23,65.8 H17.5 M23.4,65.8 A4.4,4.4 0 0 1 23.4,74.6 H17.5"/>
-  <!-- Thin geometric O O -->
-  <circle cx="40.3" cy="65.9" r="8.2" fill="none" stroke="#ffffff" stroke-width="1.65"/>
-  <circle cx="61.1" cy="65.9" r="8.2" fill="none" stroke="#ffffff" stroke-width="1.65"/>
-  <!-- Thin geometric K -->
-  <path fill="none" stroke="#ffffff" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="M74.2,57.2 V74.6 M82.8,57.2 L74.2,66.8 M76.9,63.8 L82.8,74.6"/>
+  <g clip-path="url(#sq)">
+    <rect width="100" height="100" fill="url(#m3bg)"/>
+    <!-- Material 3 Expressive tonal layered shapes -->
+    <circle cx="88" cy="10" r="38" fill="#ffffff" fill-opacity="0.14"/>
+    <circle cx="12" cy="94" r="42" fill="#042f2e" fill-opacity="0.22"/>
+    <!-- Subtle inner tonal logbook card frame -->
+    <rect x="9" y="12" width="82" height="76" rx="18" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.24" stroke-width="1.6"/>
+    <!-- Bold L -->
+    <path fill="#ffffff" d="M17.5,26.5 H21.5 A0.8,0.8 0 0 1 22.3,27.3 V43.8 H30.4 A0.8,0.8 0 0 1 31.2,44.6 V47.7 A0.8,0.8 0 0 1 30.4,48.5 H17.8 A0.8,0.8 0 0 1 17,47.7 V27.3 A0.8,0.8 0 0 1 17.5,26.5 Z"/>
+    <!-- Luminous Accent O -->
+    <circle cx="46.2" cy="37.5" r="8.6" fill="none" stroke="#99f6e4" stroke-width="4.9"/>
+    <!-- Bold G -->
+    <path fill="none" stroke="#ffffff" stroke-width="4.9" stroke-linecap="butt" d="M78.3,32.2 A8.6,8.6 0 1 0 80.06,38.25"/>
+    <rect x="72" y="36.4" width="10.6" height="4.2" rx="0.6" fill="#ffffff"/>
+    <!-- Clean geometric BOOK -->
+    <path fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" d="M18.2,56.5 V73.8 M18.2,56.5 H23.6 A4.25,4.25 0 0 1 23.6,65 H18.2 M24,65 A4.4,4.4 0 0 1 24,73.8 H18.2"/>
+    <circle cx="40.5" cy="65.15" r="7.9" fill="none" stroke="#ffffff" stroke-width="1.85"/>
+    <circle cx="60.8" cy="65.15" r="7.9" fill="none" stroke="#ffffff" stroke-width="1.85"/>
+    <path fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" d="M73.6,56.5 V73.8 M82,56.5 L73.6,66 M76.2,63.1 L82,73.8"/>
+  </g>
 </svg>

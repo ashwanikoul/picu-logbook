@@ -3,52 +3,58 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- LOG BOOK geometric mark centered cleanly inside Android 72dp adaptive safe zone -->
+    <!-- Material 3 LOG BOOK centered cleanly inside Android 72dp adaptive safe zone -->
     <group
-        android:translateX="15"
-        android:translateY="15"
-        android:scaleX="0.78"
-        android:scaleY="0.78">
+        android:translateX="17"
+        android:translateY="17"
+        android:scaleX="0.74"
+        android:scaleY="0.74">
+        <!-- Subtle tonal rounded card frame -->
+        <path
+            android:fillColor="#14FFFFFF"
+            android:strokeColor="#3DFFFFFF"
+            android:strokeWidth="1.8"
+            android:pathData="M27,12 H73 A18,18 0 0,1 91,30 V70 A18,18 0 0,1 73,88 H27 A18,18 0 0,1 9,70 V30 A18,18 0 0,1 27,12 Z" />
         <!-- Bold L -->
         <path
             android:fillColor="#FFFFFF"
-            android:pathData="M16.5,25 H21.6 V43.1 H31.2 V48 H16.5 Z" />
-        <!-- Bold Cyan O -->
+            android:pathData="M17,26.5 H22.2 V43.8 H31.2 V48.5 H17 Z" />
+        <!-- Luminous Mint Accent O -->
         <path
-            android:strokeColor="#00B6F4"
-            android:strokeWidth="5"
-            android:pathData="M46,27.5 A9,9 0 1,0 46,45.5 A9,9 0 1,0 46,27.5 Z" />
+            android:strokeColor="#99F6E4"
+            android:strokeWidth="4.9"
+            android:pathData="M46.2,28.9 A8.6,8.6 0 1,0 46.2,46.1 A8.6,8.6 0 1,0 46.2,28.9 Z" />
         <!-- Bold G -->
         <path
             android:strokeColor="#FFFFFF"
-            android:strokeWidth="5"
+            android:strokeWidth="4.9"
             android:strokeLineCap="butt"
-            android:pathData="M79.1,30.96 A9,9 0 1,0 80.97,37.28" />
+            android:pathData="M78.3,32.2 A8.6,8.6 0 1,0 80.06,38.25" />
         <path
             android:fillColor="#FFFFFF"
-            android:pathData="M72.5,35.4 H83.5 V39.8 H72.5 Z" />
+            android:pathData="M72,36.4 H82.6 V40.6 H72 Z" />
         <!-- Thin B -->
         <path
             android:strokeColor="#FFFFFF"
-            android:strokeWidth="1.7"
+            android:strokeWidth="1.9"
             android:strokeLineCap="round"
             android:strokeLineJoin="round"
-            android:pathData="M17.5,57.2 V74.6 M17.5,57.2 H23 A4.3,4.3 0 0,1 23,65.8 H17.5 M23.4,65.8 A4.4,4.4 0 0,1 23.4,74.6 H17.5" />
+            android:pathData="M18.2,56.5 V73.8 M18.2,56.5 H23.6 A4.25,4.25 0 0,1 23.6,65 H18.2 M24,65 A4.4,4.4 0 0,1 24,73.8 H18.2" />
         <!-- Thin O O -->
         <path
             android:strokeColor="#FFFFFF"
-            android:strokeWidth="1.7"
-            android:pathData="M40.3,57.7 A8.2,8.2 0 1,0 40.3,74.1 A8.2,8.2 0 1,0 40.3,57.7 Z" />
+            android:strokeWidth="1.9"
+            android:pathData="M40.5,57.25 A7.9,7.9 0 1,0 40.5,73.05 A7.9,7.9 0 1,0 40.5,57.25 Z" />
         <path
             android:strokeColor="#FFFFFF"
-            android:strokeWidth="1.7"
-            android:pathData="M61.1,57.7 A8.2,8.2 0 1,0 61.1,74.1 A8.2,8.2 0 1,0 61.1,57.7 Z" />
+            android:strokeWidth="1.9"
+            android:pathData="M60.8,57.25 A7.9,7.9 0 1,0 60.8,73.05 A7.9,7.9 0 1,0 60.8,57.25 Z" />
         <!-- Thin K -->
         <path
             android:strokeColor="#FFFFFF"
-            android:strokeWidth="1.7"
+            android:strokeWidth="1.9"
             android:strokeLineCap="round"
             android:strokeLineJoin="round"
-            android:pathData="M74.2,57.2 V74.6 M82.8,57.2 L74.2,66.8 M76.9,63.8 L82.8,74.6" />
+            android:pathData="M73.6,56.5 V73.8 M82,56.5 L73.6,66 M76.2,63.1 L82,73.8" />
     </group>
 </vector>

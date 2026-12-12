@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Android 12+ Material You Dynamic Background -->
+    <path
+        android:fillColor="@android:color/system_accent1_600"
+        android:pathData="M0,0 H108 V108 H0 Z" />
+    <path
+        android:fillColor="#24FFFFFF"
+        android:pathData="M95,11 m-40,0 a40,40 0 1,0 80,0 a40,40 0 1,0 -80,0" />
+    <path
+        android:fillColor="@android:color/system_accent1_800"
+        android:fillAlpha="0.38"
+        android:pathData="M13,100 m-44,0 a44,44 0 1,0 88,0 a44,44 0 1,0 -88,0" />
+</vector>

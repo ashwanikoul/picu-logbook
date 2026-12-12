@@ -57,7 +57,6 @@ const UI_ICONS = {
   close: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
   download: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
   printer: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>`,
-  logbookLogo: `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#252932"/><path fill="#ffffff" d="M16.5,25 H21.6 V43.1 H31.2 V48 H16.5 Z"/><circle cx="46" cy="36.5" r="9" fill="none" stroke="#00b6f4" stroke-width="5.5"/><path fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="butt" d="M79.1,30.96 A9,9 0 1 0 80.97,37.28"/><path fill="#ffffff" d="M72.5,35.4 H83.5 V39.8 H72.5 Z"/><path fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M17.5,57.2 V74.6 M17.5,57.2 H23 A4.3,4.3 0 0 1 23,65.8 H17.5 M23.4,65.8 A4.4,4.4 0 0 1 23.4,74.6 H17.5"/><circle cx="40.3" cy="65.9" r="8.2" fill="none" stroke="#ffffff" stroke-width="2.1"/><circle cx="61.1" cy="65.9" r="8.2" fill="none" stroke="#ffffff" stroke-width="2.1"/><path fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M74.2,57.2 V74.6 M82.8,57.2 L74.2,66.8 M76.9,63.8 L82.8,74.6"/></svg>`,
   palette: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
   device: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>`,
   gdrive: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 19h6l10-17Z"/><path d="m22 19-5-9-5 9Z"/><path d="M2 19h20"/></svg>`,
@@ -65,6 +64,10 @@ const UI_ICONS = {
   chevron: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--text-muted);flex-shrink:0"><polyline points="9 18 15 12 9 6"/></svg>`,
   shield: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>`
 };
+
+function renderLogoSvg(uid) {
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="m3Bg-${uid}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="var(--logo-start, #14b8a6)"/><stop offset="100%" stop-color="var(--logo-end, #0f766e)"/></linearGradient><clipPath id="m3Clip-${uid}"><rect width="100" height="100" rx="26"/></clipPath></defs><g clip-path="url(#m3Clip-${uid})"><rect width="100" height="100" fill="url(#m3Bg-${uid})"/><circle cx="88" cy="10" r="38" fill="#ffffff" fill-opacity="0.16"/><circle cx="12" cy="94" r="42" fill="#000000" fill-opacity="0.2"/><rect x="8" y="11" width="84" height="78" rx="18" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.26" stroke-width="1.8"/><path fill="#ffffff" d="M17,26.5 H22.2 V43.8 H31.2 V48.5 H17 Z"/><circle cx="46.2" cy="37.5" r="8.6" fill="none" stroke="var(--logo-o, #99f6e4)" stroke-width="5.2"/><path fill="none" stroke="#ffffff" stroke-width="5.2" stroke-linecap="butt" d="M78.3,32.2 A8.6,8.6 0 1 0 80.06,38.25"/><rect x="72" y="36.4" width="10.6" height="4.2" rx="0.6" fill="#ffffff"/><path fill="none" stroke="#ffffff" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" d="M18.2,56.5 V73.8 M18.2,56.5 H23.6 A4.25,4.25 0 0 1 23.6,65 H18.2 M24,65 A4.4,4.4 0 0 1 24,73.8 H18.2"/><circle cx="40.5" cy="65.15" r="7.9" fill="none" stroke="#ffffff" stroke-width="2.15"/><circle cx="60.8" cy="65.15" r="7.9" fill="none" stroke="#ffffff" stroke-width="2.15"/><path fill="none" stroke="#ffffff" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" d="M73.6,56.5 V73.8 M82,56.5 L73.6,66 M76.2,63.1 L82,73.8"/></g></svg>`;
+}
 
 // ================= UI COLOR PALETTES & MATERIAL SYNC =================
 const COLOR_PALETTES = {
@@ -340,6 +343,23 @@ function applyTheme() {
   rootStyle.setProperty('--brand-end', tokens.heroEnd);
   rootStyle.setProperty('--brand-icon', tokens.brandIcon);
 
+  // Dynamic Material 3 LOG BOOK logo colors reactive to chosen accent / Material You
+  const logoStart = tokens.fabEnd || tokens.primary;
+  const logoEnd = tokens.heroEnd || tokens.heroStart;
+  const logoO = tokens.brandIcon || '#99f6e4';
+  rootStyle.setProperty('--logo-start', logoStart);
+  rootStyle.setProperty('--logo-end', logoEnd);
+  rootStyle.setProperty('--logo-o', logoO);
+
+  // Dynamically recolor the browser tab SVG favicon to match chosen accent
+  try {
+    const favSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${logoStart}"/><stop offset="100%" stop-color="${logoEnd}"/></linearGradient><clipPath id="c"><rect width="100" height="100" rx="26"/></clipPath></defs><g clip-path="url(#c)"><rect width="100" height="100" fill="url(#g)"/><circle cx="88" cy="10" r="38" fill="#fff" fill-opacity="0.16"/><circle cx="12" cy="94" r="42" fill="#000" fill-opacity="0.2"/><rect x="8" y="11" width="84" height="78" rx="18" fill="#fff" fill-opacity="0.08" stroke="#fff" stroke-opacity="0.26" stroke-width="1.8"/><path fill="#fff" d="M17,26.5 H22.2 V43.8 H31.2 V48.5 H17 Z"/><circle cx="46.2" cy="37.5" r="8.6" fill="none" stroke="${logoO}" stroke-width="5.2"/><path fill="none" stroke="#fff" stroke-width="5.2" d="M78.3,32.2 A8.6,8.6 0 1 0 80.06,38.25"/><rect x="72" y="36.4" width="10.6" height="4.2" rx="0.6" fill="#fff"/><path fill="none" stroke="#fff" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" d="M18.2,56.5 V73.8 M18.2,56.5 H23.6 A4.25,4.25 0 0 1 23.6,65 H18.2 M24,65 A4.4,4.4 0 0 1 24,73.8 H18.2"/><circle cx="40.5" cy="65.15" r="7.9" fill="none" stroke="#fff" stroke-width="2.15"/><circle cx="60.8" cy="65.15" r="7.9" fill="none" stroke="#fff" stroke-width="2.15"/><path fill="none" stroke="#fff" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" d="M73.6,56.5 V73.8 M82,56.5 L73.6,66 M76.2,63.1 L82,73.8"/></g></svg>`;
+    const favLink = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
+    if (favLink) {
+      favLink.setAttribute('href', `data:image/svg+xml;charset=utf-8,${encodeURIComponent(favSvg)}`);
+    }
+  } catch (_) {}
+
   // Sync browser & Android status bar seamlessly to the PICU Logbook top banner color
   const statusHex = tokens.heroStart;
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
@@ -425,7 +445,7 @@ function render() {
   app.innerHTML = `
     <aside class="sidebar" aria-label="Primary Navigation">
       <div class="sidebar-brand">
-        <div class="brand-mark">${UI_ICONS.logbookLogo}</div>
+        <div class="brand-mark">${renderLogoSvg('sidebar')}</div>
         <div>
           <div class="brand-title">PICU Logbook</div>
           <div class="brand-sub">${esc(state.profile?.unit || 'Pediatric Intensive Care')}</div>
@@ -458,7 +478,7 @@ function render() {
       <header class="topbar">
         <div class="topbar-inner">
           <div class="brand-mini">
-            <div class="brand-mark">${UI_ICONS.logbookLogo}</div>
+            <div class="brand-mark">${renderLogoSvg('topbar')}</div>
             <div>
               <div class="brand-title">PICU Logbook</div>
             </div>

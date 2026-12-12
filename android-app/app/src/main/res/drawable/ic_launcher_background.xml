@@ -7,14 +7,21 @@
     <path android:pathData="M0,0 H108 V108 H0 Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:startX="54"
+                android:startX="0"
                 android:startY="0"
-                android:endX="54"
+                android:endX="108"
                 android:endY="108"
                 android:type="linear">
-                <item android:offset="0.0" android:color="#FF2C303A" />
-                <item android:offset="1.0" android:color="#FF1E2128" />
+                <item android:offset="0.0" android:color="#FF14B8A6" />
+                <item android:offset="1.0" android:color="#FF0F766E" />
             </gradient>
         </aapt:attr>
     </path>
+    <!-- Material 3 Expressive tonal layered shapes -->
+    <path
+        android:fillColor="#24FFFFFF"
+        android:pathData="M95,11 m-40,0 a40,40 0 1,0 80,0 a40,40 0 1,0 -80,0" />
+    <path
+        android:fillColor="#2E042F2E"
+        android:pathData="M13,100 m-44,0 a44,44 0 1,0 88,0 a44,44 0 1,0 -88,0" />
 </vector>
