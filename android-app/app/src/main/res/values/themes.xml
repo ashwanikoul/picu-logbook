@@ -3,5 +3,5 @@
         <item name="android:windowBackground">@color/splash_bg</item>
     </style>
     <color name="splash_bg">#090E1A</color>
-    <color name="ic_launcher_background">#0F766E</color>
+    <color name="ic_launcher_background">#252932</color>
 </resources>

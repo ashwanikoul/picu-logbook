@@ -3,23 +3,52 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Exact match to webpage brand-mark Heart-Pulse SVG, centered inside Android 72dp adaptive safe zone -->
+    <!-- LOG BOOK geometric mark centered cleanly inside Android 72dp adaptive safe zone -->
     <group
-        android:translateX="24"
-        android:translateY="26"
-        android:scaleX="2.5"
-        android:scaleY="2.5">
+        android:translateX="15"
+        android:translateY="15"
+        android:scaleX="0.78"
+        android:scaleY="0.78">
+        <!-- Bold L -->
         <path
-            android:strokeColor="#5EEAD4"
-            android:strokeWidth="2.2"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round"
-            android:pathData="M19,14 c1.49,-1.46 3,-3.21 3,-5.5 A5.5,5.5 0 0,0 16.5,3 c-1.76,0 -3,0.5 -4.5,2 c-1.5,-1.5 -2.74,-2 -4.5,-2 A5.5,5.5 0 0,0 2,8.5 c0,2.3 1.5,4.05 3,5.5 l7,7 Z" />
+            android:fillColor="#FFFFFF"
+            android:pathData="M16.5,25 H21.6 V43.1 H31.2 V48 H16.5 Z" />
+        <!-- Bold Cyan O -->
+        <path
+            android:strokeColor="#00B6F4"
+            android:strokeWidth="5"
+            android:pathData="M46,27.5 A9,9 0 1,0 46,45.5 A9,9 0 1,0 46,27.5 Z" />
+        <!-- Bold G -->
         <path
             android:strokeColor="#FFFFFF"
-            android:strokeWidth="2.2"
+            android:strokeWidth="5"
+            android:strokeLineCap="butt"
+            android:pathData="M79.1,30.96 A9,9 0 1,0 80.97,37.28" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M72.5,35.4 H83.5 V39.8 H72.5 Z" />
+        <!-- Thin B -->
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.7"
             android:strokeLineCap="round"
             android:strokeLineJoin="round"
-            android:pathData="M3.22,12 H9.5 l0.5,-1 l2,4.5 l2,-7 l1.5,3.5 h5.27" />
+            android:pathData="M17.5,57.2 V74.6 M17.5,57.2 H23 A4.3,4.3 0 0,1 23,65.8 H17.5 M23.4,65.8 A4.4,4.4 0 0,1 23.4,74.6 H17.5" />
+        <!-- Thin O O -->
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.7"
+            android:pathData="M40.3,57.7 A8.2,8.2 0 1,0 40.3,74.1 A8.2,8.2 0 1,0 40.3,57.7 Z" />
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.7"
+            android:pathData="M61.1,57.7 A8.2,8.2 0 1,0 61.1,74.1 A8.2,8.2 0 1,0 61.1,57.7 Z" />
+        <!-- Thin K -->
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.7"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M74.2,57.2 V74.6 M82.8,57.2 L74.2,66.8 M76.9,63.8 L82.8,74.6" />
     </group>
 </vector>

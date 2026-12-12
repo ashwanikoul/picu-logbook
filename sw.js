@@ -1,4 +1,4 @@
-const CACHE_NAME = 'picu-logbook-v6';
+const CACHE_NAME = 'picu-logbook-v7';
 const ASSETS = [
   './',
   './index.html',

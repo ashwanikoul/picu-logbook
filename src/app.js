@@ -57,7 +57,7 @@ const UI_ICONS = {
   close: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
   download: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
   printer: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>`,
-  heartPulse: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg>`,
+  logbookLogo: `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#252932"/><path fill="#ffffff" d="M16.5,25 H21.6 V43.1 H31.2 V48 H16.5 Z"/><circle cx="46" cy="36.5" r="9" fill="none" stroke="#00b6f4" stroke-width="5.5"/><path fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="butt" d="M79.1,30.96 A9,9 0 1 0 80.97,37.28"/><path fill="#ffffff" d="M72.5,35.4 H83.5 V39.8 H72.5 Z"/><path fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M17.5,57.2 V74.6 M17.5,57.2 H23 A4.3,4.3 0 0 1 23,65.8 H17.5 M23.4,65.8 A4.4,4.4 0 0 1 23.4,74.6 H17.5"/><circle cx="40.3" cy="65.9" r="8.2" fill="none" stroke="#ffffff" stroke-width="2.1"/><circle cx="61.1" cy="65.9" r="8.2" fill="none" stroke="#ffffff" stroke-width="2.1"/><path fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M74.2,57.2 V74.6 M82.8,57.2 L74.2,66.8 M76.9,63.8 L82.8,74.6"/></svg>`,
   palette: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
   device: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>`,
   gdrive: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 19h6l10-17Z"/><path d="m22 19-5-9-5 9Z"/><path d="M2 19h20"/></svg>`,
@@ -425,7 +425,7 @@ function render() {
   app.innerHTML = `
     <aside class="sidebar" aria-label="Primary Navigation">
       <div class="sidebar-brand">
-        <div class="brand-mark">${UI_ICONS.heartPulse}</div>
+        <div class="brand-mark">${UI_ICONS.logbookLogo}</div>
         <div>
           <div class="brand-title">PICU Logbook</div>
           <div class="brand-sub">${esc(state.profile?.unit || 'Pediatric Intensive Care')}</div>
@@ -458,7 +458,7 @@ function render() {
       <header class="topbar">
         <div class="topbar-inner">
           <div class="brand-mini">
-            <div class="brand-mark">${UI_ICONS.heartPulse}</div>
+            <div class="brand-mark">${UI_ICONS.logbookLogo}</div>
             <div>
               <div class="brand-title">PICU Logbook</div>
             </div>

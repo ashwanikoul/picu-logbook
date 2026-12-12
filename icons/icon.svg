@@ -1,14 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0f766e"/>
-      <stop offset="100%" stop-color="#0d4f5c"/>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2c303a"/>
+      <stop offset="100%" stop-color="#1e2128"/>
+    </linearGradient>
+    <linearGradient id="cyanO" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#00baf8"/>
+      <stop offset="100%" stop-color="#0eb2eb"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <!-- Exact match to webpage brand-mark Heart-Pulse SVG -->
-  <g transform="translate(86, 92) scale(14.17)" fill="none" stroke="#5eead4" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
-    <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" stroke="#ffffff" stroke-width="2.1"/>
-  </g>
+  <!-- iOS / Material squircle container -->
+  <rect width="100" height="100" rx="22" fill="url(#bg)"/>
+  <!-- Bold L -->
+  <path fill="#ffffff" d="M16.5,25 H21.6 V43.1 H31.2 V48 H16.5 Z"/>
+  <!-- Bold Cyan O -->
+  <circle cx="46" cy="36.5" r="9" fill="none" stroke="url(#cyanO)" stroke-width="5"/>
+  <!-- Bold G (crisp circular arc + crossbar) -->
+  <path fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="butt" d="M79.1,30.96 A9,9 0 1 0 80.97,37.28"/>
+  <path fill="#ffffff" d="M72.5,35.4 H83.5 V39.8 H72.5 Z"/>
+  <!-- Thin geometric B -->
+  <path fill="none" stroke="#ffffff" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="M17.5,57.2 V74.6 M17.5,57.2 H23 A4.3,4.3 0 0 1 23,65.8 H17.5 M23.4,65.8 A4.4,4.4 0 0 1 23.4,74.6 H17.5"/>
+  <!-- Thin geometric O O -->
+  <circle cx="40.3" cy="65.9" r="8.2" fill="none" stroke="#ffffff" stroke-width="1.65"/>
+  <circle cx="61.1" cy="65.9" r="8.2" fill="none" stroke="#ffffff" stroke-width="1.65"/>
+  <!-- Thin geometric K -->
+  <path fill="none" stroke="#ffffff" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="M74.2,57.2 V74.6 M82.8,57.2 L74.2,66.8 M76.9,63.8 L82.8,74.6"/>
 </svg>
