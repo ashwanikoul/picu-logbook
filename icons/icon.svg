@@ -10,19 +10,12 @@
   </defs>
   <g clip-path="url(#sq)">
     <rect width="100" height="100" fill="url(#m3bg)"/>
-    <!-- Material 3 Expressive tonal layered shapes -->
     <circle cx="88" cy="10" r="38" fill="#ffffff" fill-opacity="0.14"/>
     <circle cx="12" cy="94" r="42" fill="#042f2e" fill-opacity="0.22"/>
-    <!-- Subtle inner tonal logbook card frame -->
-    <rect x="9" y="12" width="82" height="76" rx="18" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.24" stroke-width="1.6"/>
-    <!-- Bold L -->
     <path fill="#ffffff" d="M17.5,26.5 H21.5 A0.8,0.8 0 0 1 22.3,27.3 V43.8 H30.4 A0.8,0.8 0 0 1 31.2,44.6 V47.7 A0.8,0.8 0 0 1 30.4,48.5 H17.8 A0.8,0.8 0 0 1 17,47.7 V27.3 A0.8,0.8 0 0 1 17.5,26.5 Z"/>
-    <!-- Luminous Accent O -->
     <circle cx="46.2" cy="37.5" r="8.6" fill="none" stroke="#99f6e4" stroke-width="4.9"/>
-    <!-- Bold G -->
     <path fill="none" stroke="#ffffff" stroke-width="4.9" stroke-linecap="butt" d="M78.3,32.2 A8.6,8.6 0 1 0 80.06,38.25"/>
     <rect x="72" y="36.4" width="10.6" height="4.2" rx="0.6" fill="#ffffff"/>
-    <!-- Clean geometric BOOK -->
     <path fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" d="M18.2,56.5 V73.8 M18.2,56.5 H23.6 A4.25,4.25 0 0 1 23.6,65 H18.2 M24,65 A4.4,4.4 0 0 1 24,73.8 H18.2"/>
     <circle cx="40.5" cy="65.15" r="7.9" fill="none" stroke="#ffffff" stroke-width="1.85"/>
     <circle cx="60.8" cy="65.15" r="7.9" fill="none" stroke="#ffffff" stroke-width="1.85"/>
