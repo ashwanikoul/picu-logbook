@@ -727,18 +727,6 @@ export const CATEGORIES = [
         fullWidth: true
       },
       {
-        key: 'nurse',
-        label: 'Transport Nurse',
-        type: 'text',
-        placeholder: 'Nurse initials / name'
-      },
-      {
-        key: 'driver',
-        label: 'Ambulance Driver / Crew',
-        type: 'text',
-        placeholder: 'Driver / crew name'
-      },
-      {
         key: 'notes',
         label: 'Additional Notes & Reflection',
         type: 'textarea',
@@ -1138,8 +1126,6 @@ export function buildSampleEntries() {
         outcome: 'Alive',
         sleLink: 'CBD-2026-14',
         assessmentType: ['Assessment completed in PCCS Transport Passport'],
-        nurse: 'S. Patel',
-        driver: 'M. Evans',
         incidents: 'None',
         notes: 'Smooth stabilisation and transfer; improved air entry on arrival to PICU.'
       }
