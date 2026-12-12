@@ -59,6 +59,10 @@ const UI_ICONS = {
   printer: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>`,
   heartPulse: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg>`,
   palette: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
+  device: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>`,
+  gdrive: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 19h6l10-17Z"/><path d="m22 19-5-9-5 9Z"/><path d="M2 19h20"/></svg>`,
+  appleCloud: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`,
+  chevron: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--text-muted);flex-shrink:0"><polyline points="9 18 15 12 9 6"/></svg>`,
   shield: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>`
 };
 
@@ -336,8 +340,8 @@ function applyTheme() {
   rootStyle.setProperty('--brand-end', tokens.heroEnd);
   rootStyle.setProperty('--brand-icon', tokens.brandIcon);
 
-  // Sync browser & Android status bar color dynamically
-  const statusHex = isDark ? '#090e1a' : tokens.heroStart;
+  // Sync browser & Android status bar seamlessly to the PICU Logbook top banner color
+  const statusHex = tokens.heroStart;
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
     m.setAttribute('content', statusHex);
   });
@@ -457,7 +461,6 @@ function render() {
             <div class="brand-mark">${UI_ICONS.heartPulse}</div>
             <div>
               <div class="brand-title">PICU Logbook</div>
-              <div class="brand-sub">${esc(state.profile?.name ? `${state.profile.name} · ${state.profile.role}` : 'Daily Clinical Portfolio')}</div>
             </div>
           </div>
           <div class="topbar-actions">
@@ -526,9 +529,6 @@ function renderHome() {
   const greet = isNightShift
     ? 'Night Shift'
     : (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening');
-  const shiftSub = isNightShift
-    ? 'Night shift mode (20:00 – 08:00) · Auto-switches to Day at 08:00'
-    : 'Day shift mode (08:00 – 20:00) · Auto-switches to Night at 20:00';
   const clinicianName = state.profile?.name ? `, ${state.profile.name.split(' ')[0]}` : '';
 
   const counts = {};
@@ -555,10 +555,7 @@ function renderHome() {
   return `
     <section class="hero-card ${isNightShift ? 'shift-night' : 'shift-day'}">
       <div class="hero-top">
-        <div>
-          <h1 class="hero-greeting">${greet}${esc(clinicianName)}</h1>
-          <p class="hero-sub">${esc(shiftSub)}</p>
-        </div>
+        <h1 class="hero-greeting">${greet}${esc(clinicianName)}</h1>
         <div class="shift-badge">
           ${isNightShift ? '☾ Night Shift' : '☀ Day Shift'}
         </div>
@@ -1017,15 +1014,194 @@ function renderAccount() {
   const p = state.profile || {};
   const cfg = state.syncConfig || {};
   const gConnected = isGoogleConnected();
+  const onAndroid = isAndroidApp();
   const initials = (p.name || 'DR').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
   const currentOrigin = window.location.origin;
+
+  const googleStatusText = onAndroid
+    ? (cfg.icloudLastSyncAt ? `Last backup ${formatTimeAgo(cfg.icloudLastSyncAt)}` : 'Native Drive / Files picker ready')
+    : (cfg.googleEmail
+        ? `${cfg.googleEmail} · Synced ${formatTimeAgo(cfg.googleLastSyncAt)}`
+        : cfg.googleClientId ? 'Client ID saved · Ready to sign in' : 'Connect your personal Google Drive');
+
+  const icloudStatusText = cfg.cloudKitLastSyncAt
+    ? `CloudKit synced ${formatTimeAgo(cfg.cloudKitLastSyncAt)}`
+    : cfg.icloudLastSyncAt
+      ? `Last saved ${formatTimeAgo(cfg.icloudLastSyncAt)}`
+      : 'Works via iOS Files / iCloud Drive';
 
   return `
     <section class="panel">
       <div class="panel-header">
         <div>
+          <h3 class="panel-title">Storage &amp; Cloud Sync</h3>
+          <p class="panel-sub">Your logs stay private on-device and sync only to your personal cloud accounts.</p>
+        </div>
+      </div>
+
+      <!-- 1. Local On-Device Storage -->
+      <div class="sync-card">
+        <div class="sync-card-head">
+          <div class="sync-provider-id">
+            <div class="sync-provider-icon" style="background:var(--primary-soft);color:var(--primary)">
+              ${UI_ICONS.device}
+            </div>
+            <div>
+              <div class="sync-provider-title">On-Device Storage</div>
+              <div class="sync-provider-meta">${state.storageStats.count} entries · ${formatBytes(state.storageStats.jsonBytes)} · Offline-first</div>
+            </div>
+          </div>
+          <span class="provider-badge connected">${state.storagePersisted ? 'Protected' : 'Active'}</span>
+        </div>
+        <div class="toggle-row" style="padding-bottom:2px">
+          <div class="toggle-info">
+            <strong>Auto-sync on save</strong>
+            <span>Automatically sync changes when Google Drive or iCloud is linked</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="toggle-autosync" ${cfg.autoSync ? 'checked' : ''} />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 2. Google Drive Sync -->
+      <div class="sync-card">
+        <div class="sync-card-head">
+          <div class="sync-provider-id">
+            <div class="sync-provider-icon" style="background:rgba(37,99,235,0.12);color:#2563eb">
+              ${UI_ICONS.gdrive}
+            </div>
+            <div>
+              <div class="sync-provider-title">Google Drive</div>
+              <div class="sync-provider-meta">${esc(googleStatusText)}</div>
+            </div>
+          </div>
+          <span class="provider-badge ${(gConnected || (onAndroid && cfg.icloudLastSyncAt)) ? 'connected' : 'idle'}">
+            ${gConnected ? 'Connected' : onAndroid ? 'Native' : cfg.googleEmail ? 'Paused' : 'Not Linked'}
+          </span>
+        </div>
+
+        ${onAndroid ? `
+          <p class="sync-desc">Save or restore your logbook directly into Google Drive or Files using Android&apos;s native picker—no OAuth setup needed.</p>
+          <div class="row-wrap">
+            <button class="btn btn-primary btn-sm" data-action="icloud-save">Save to Google Drive</button>
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer">
+              Restore &amp; Merge
+              <input type="file" id="android-import-input" accept=".json,.picubook.json,application/json" hidden />
+            </label>
+          </div>
+        ` : `
+          ${cfg.googleClientId ? `
+            <div class="row-wrap" style="margin-bottom:4px">
+              <button class="btn btn-primary btn-sm" data-action="google-connect">
+                ${gConnected ? 'Reconnect Google' : 'Sign in with Google'}
+              </button>
+              <button class="btn btn-secondary btn-sm" data-action="google-sync">Sync Now</button>
+              ${cfg.googleEmail ? `<button class="btn btn-subtle btn-sm" data-action="google-signout">Disconnect</button>` : ''}
+            </div>
+          ` : `
+            <p class="sync-desc">Syncs a single private <code>PICU-Logbook-Sync.json</code> file using the restricted <code>drive.file</code> scope.</p>
+          `}
+          <details class="setup-guide" ${!cfg.googleClientId ? '' : ''}>
+            <summary>${cfg.googleClientId ? 'Manage Google OAuth Client ID' : 'Configure Google Drive Auto-Sync'}</summary>
+            <div class="field-wrap" style="margin:10px 0">
+              <label class="field-label">Google OAuth Web Client ID</label>
+              <input id="google-client-id" class="input" placeholder="1234567890-xxxx.apps.googleusercontent.com" value="${esc(cfg.googleClientId)}" />
+            </div>
+            <div class="row-wrap" style="margin-bottom:8px">
+              <button class="btn btn-primary btn-sm" data-action="google-connect">Save &amp; Sign in with Google</button>
+            </div>
+            <ol>
+              <li>Enable <strong>Google Drive API</strong> in Google Cloud Console.</li>
+              <li>Create an <strong>OAuth Client ID (Web Application)</strong> and add this Authorized JavaScript Origin:
+                <div class="code-box" style="margin-top:6px">
+                  <span>${esc(currentOrigin)}</span>
+                  <button type="button" class="btn btn-subtle btn-sm" data-copy="${esc(currentOrigin)}">Copy</button>
+                </div>
+              </li>
+              <li>Paste your Client ID above and tap <strong>Save &amp; Sign in</strong>.</li>
+            </ol>
+          </details>
+        `}
+      </div>
+
+      <!-- 3. Apple iCloud Sync -->
+      ${onAndroid ? `
+        <details class="setup-guide" style="margin-top:8px">
+          <summary>Cross-platform Apple iCloud / CloudKit options</summary>
+          <div class="sync-card" style="margin-top:10px">
+            <div class="sync-provider-title" style="margin-bottom:6px">Apple CloudKit JS (Optional)</div>
+            <div class="form-grid">
+              <div class="field-wrap">
+                <label class="field-label">CloudKit Container ID</label>
+                <input id="ck-container" class="input" placeholder="iCloud.com.yourorg.piculogbook" value="${esc(cfg.cloudKitContainerId)}" />
+              </div>
+              <div class="field-wrap">
+                <label class="field-label">CloudKit Web API Token</label>
+                <input id="ck-token" class="input" placeholder="API token from CloudKit Console" value="${esc(cfg.cloudKitApiToken)}" />
+              </div>
+            </div>
+            <div class="row-wrap" style="margin-top:10px">
+              <button class="btn btn-secondary btn-sm" data-action="cloudkit-sync">Connect CloudKit</button>
+            </div>
+          </div>
+        </details>
+      ` : `
+        <div class="sync-card">
+          <div class="sync-card-head">
+            <div class="sync-provider-id">
+              <div class="sync-provider-icon" style="background:rgba(14,165,233,0.12);color:#0284c7">
+                ${UI_ICONS.appleCloud}
+              </div>
+              <div>
+                <div class="sync-provider-title">Apple iCloud</div>
+                <div class="sync-provider-meta">${esc(icloudStatusText)}</div>
+              </div>
+            </div>
+            <span class="provider-badge ${(cfg.icloudLastSyncAt || cfg.cloudKitLastSyncAt) ? 'connected' : 'idle'}">
+              ${cfg.cloudKitLastSyncAt ? 'CloudKit' : cfg.icloudLastSyncAt ? 'iCloud Drive' : 'Ready'}
+            </span>
+          </div>
+          <p class="sync-desc">
+            ${supportsFileSystemAccess()
+              ? 'Save directly to a linked file in your iCloud Drive folder, or smart-merge any backup file.'
+              : 'Save to Files → iCloud Drive via the iOS Share Sheet, and smart-merge across iPhone, iPad & Mac.'}
+          </p>
+          <div class="row-wrap">
+            <button class="btn btn-primary btn-sm" data-action="icloud-save">
+              ${hasLinkedICloudFile() ? 'Save to iCloud File' : 'Save to iCloud Drive'}
+            </button>
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer">
+              Restore &amp; Merge
+              <input type="file" id="icloud-import-input" accept=".json,.picubook.json,application/json" hidden />
+            </label>
+          </div>
+          <details class="setup-guide">
+            <summary>Advanced: Apple CloudKit JS Private Database</summary>
+            <div class="form-grid" style="margin-top:10px">
+              <div class="field-wrap">
+                <label class="field-label">CloudKit Container ID</label>
+                <input id="ck-container" class="input" placeholder="iCloud.com.yourorg.piculogbook" value="${esc(cfg.cloudKitContainerId)}" />
+              </div>
+              <div class="field-wrap">
+                <label class="field-label">CloudKit Web API Token</label>
+                <input id="ck-token" class="input" placeholder="API token from CloudKit Console" value="${esc(cfg.cloudKitApiToken)}" />
+              </div>
+            </div>
+            <div class="row-wrap" style="margin-top:10px">
+              <button class="btn btn-secondary btn-sm" data-action="cloudkit-sync">Connect &amp; Sync CloudKit</button>
+            </div>
+          </details>
+        </div>
+      `}
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
           <h3 class="panel-title">Appearance, Theme &amp; Shift Mode</h3>
-          <p class="panel-sub">Customize Light/Dark/System theme, UI color palettes, Material You sync, and 8 AM / 8 PM shift switching.</p>
+          <p class="panel-sub">Light/Dark/System theme, UI color palettes, Material sync, and automatic 8 AM / 8 PM shifts.</p>
         </div>
         <span class="provider-badge connected">${esc(state.currentShift)} Shift</span>
       </div>
@@ -1040,11 +1216,11 @@ function renderAccount() {
           </div>
           <div>
             <h3 class="panel-title">${esc(p.name || 'Clinician Profile')}</h3>
-            <p class="panel-sub">${esc(p.email || p.role || 'Local Offline Account')}</p>
+            <p class="panel-sub">${esc(p.email || p.role || 'Used on ARCP Portfolio printouts')}</p>
           </div>
         </div>
         <span class="provider-badge ${p.authProvider !== 'local' ? 'connected' : 'idle'}">
-          ${p.authProvider === 'google' ? 'Google Linked' : p.authProvider === 'icloud' ? 'iCloud Linked' : 'Device Account'}
+          ${p.authProvider === 'google' ? 'Google Linked' : p.authProvider === 'icloud' ? 'iCloud Linked' : 'Local Profile'}
         </span>
       </div>
 
@@ -1063,7 +1239,7 @@ function renderAccount() {
         </div>
         <div class="field-wrap">
           <label class="field-label">Hospital / PICU Unit</label>
-          <input class="input" name="unit" placeholder="e.g. Great Ormond Street / Regional PICU" value="${esc(p.unit)}" />
+          <input class="input" name="unit" placeholder="e.g. Regional PICU" value="${esc(p.unit)}" />
         </div>
         <div class="field-wrap">
           <label class="field-label">GMC / Portfolio ID (Optional)</label>
@@ -1078,146 +1254,38 @@ function renderAccount() {
     <section class="panel">
       <div class="panel-header">
         <div>
-          <h3 class="panel-title">On-Device Local Storage (Offline-First)</h3>
-          <p class="panel-sub">All entries &amp; attachments are saved immediately in IndexedDB on this device — zero server dependency.</p>
+          <h3 class="panel-title">Privacy &amp; Data Management</h3>
         </div>
-        <span class="provider-badge connected">${state.storagePersisted ? 'Persisted' : 'Always Active'}</span>
       </div>
-      <div class="row-wrap" style="justify-content:space-between;font-size:13px;color:var(--text-secondary)">
-        <span><strong>${state.storageStats.count}</strong> active entries (${formatBytes(state.storageStats.jsonBytes)})</span>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
-          <input type="checkbox" id="toggle-autosync" ${cfg.autoSync ? 'checked' : ''} />
-          <span>Auto-sync on save when cloud is connected</span>
-        </label>
-      </div>
-    </section>
-
-    ${isAndroidApp() ? `
-      <section class="panel">
-        <div class="panel-header">
+      <div class="action-list">
+        <button type="button" class="action-row" data-action="open-privacy">
           <div>
-            <h3 class="panel-title">Android Native Cloud &amp; Drive Backup</h3>
-            <p class="panel-sub">Save or merge directly into <strong>Google Drive</strong> or device storage using Android&apos;s native Files picker — no OAuth setup required.</p>
+            <strong>Privacy Policy &amp; Clinical Disclaimer</strong>
+            <span>Zero PHI policy, educational portfolio notice &amp; data rights</span>
           </div>
-          <span class="provider-badge connected">Android App</span>
-        </div>
-        <div class="row-wrap">
-          <button class="btn btn-primary btn-sm" data-action="icloud-save">Save Backup to Google Drive / Files</button>
-          <label class="btn btn-secondary btn-sm" style="cursor:pointer">
-            Restore &amp; Merge from Drive / Files
-            <input type="file" id="android-import-input" accept=".json,.picubook.json,application/json" hidden />
-          </label>
-        </div>
-      </section>
-    ` : ''}
-
-    <section class="panel">
-      <div class="panel-header">
-        <div>
-          <h3 class="panel-title">Google Drive Sync</h3>
-          <p class="panel-sub">Sign in with your Google Account to save &amp; merge <code>PICU-Logbook-Sync.json</code> directly in your private Google Drive.</p>
-        </div>
-        <span class="provider-badge ${gConnected ? 'connected' : 'idle'}">
-          ${gConnected ? 'Connected' : cfg.googleEmail ? 'Session Paused' : 'Not Connected'}
-        </span>
-      </div>
-
-      ${cfg.googleEmail ? `<p style="font-size:13px;margin:0 0 10px">Account: <strong>${esc(cfg.googleEmail)}</strong> · Last sync: <strong>${esc(formatTimeAgo(cfg.googleLastSyncAt))}</strong></p>` : ''}
-
-      <div class="field-wrap" style="margin-bottom:10px">
-        <label class="field-label">Google OAuth Web Client ID</label>
-        <input id="google-client-id" class="input" placeholder="1234567890-xxxx.apps.googleusercontent.com" value="${esc(cfg.googleClientId)}" />
-      </div>
-
-      <div class="row-wrap">
-        <button class="btn btn-primary btn-sm" data-action="google-connect">
-          ${gConnected ? 'Reconnect Google' : 'Sign in with Google'}
+          ${UI_ICONS.chevron}
         </button>
-        <button class="btn btn-secondary btn-sm" data-action="google-sync" ${!cfg.googleClientId ? 'disabled' : ''}>
-          Sync Google Drive Now
-        </button>
-        ${cfg.googleEmail ? `<button class="btn btn-subtle btn-sm" data-action="google-signout">Disconnect</button>` : ''}
-      </div>
-
-      <details class="setup-guide">
-        <summary>How to get your free Google Drive Client ID (takes 2 minutes)</summary>
-        <ol>
-          <li>Open <strong>Google Cloud Console → APIs &amp; Services → Library</strong> and enable <strong>Google Drive API</strong>.</li>
-          <li>Go to <strong>OAuth Consent Screen</strong> (External) and add your Gmail address as a Test User.</li>
-          <li>Go to <strong>Credentials → Create Credentials → OAuth Client ID → Web Application</strong>.</li>
-          <li>Add this origin under <strong>Authorized JavaScript Origins</strong>:
-            <div class="code-box" style="margin-top:6px">
-              <span>${esc(currentOrigin)}</span>
-              <button type="button" class="btn btn-subtle btn-sm" data-copy="${esc(currentOrigin)}">Copy</button>
-            </div>
-          </li>
-          <li>Paste the generated Client ID above and tap <strong>Sign in with Google</strong>. Scope is strictly <code>drive.file</code> (this app can only see its own logbook file).</li>
-        </ol>
-      </details>
-    </section>
-
-    <section class="panel">
-      <div class="panel-header">
-        <div>
-          <h3 class="panel-title">Apple iCloud Sync</h3>
-          <p class="panel-sub">Sync seamlessly across iPhone, iPad, and Mac via iCloud Drive (instant) or Apple CloudKit Private DB.</p>
-        </div>
-        <span class="provider-badge ${(cfg.icloudLastSyncAt || cfg.cloudKitLastSyncAt) ? 'connected' : 'idle'}">
-          ${cfg.cloudKitLastSyncAt ? 'CloudKit Active' : cfg.icloudLastSyncAt ? 'iCloud Drive' : 'Ready'}
-        </span>
-      </div>
-
-      <p style="font-size:13px;color:var(--text-secondary);margin:0 0 10px">
-        <strong>Option 1 — iCloud Drive Direct Sync (No Apple Developer account needed):</strong>
-        ${supportsFileSystemAccess()
-          ? 'Link a file inside your iCloud Drive folder once for one-tap saving & merging.'
-          : 'Uses native iOS Share Sheet → <em>Save to Files → iCloud Drive</em>, and smart-merges when restoring from iCloud Drive.'}
-      </p>
-      ${cfg.icloudLastSyncAt ? `<p style="font-size:12.5px;color:var(--text-muted);margin:0 0 10px">Last iCloud Drive save/merge: <strong>${esc(formatTimeAgo(cfg.icloudLastSyncAt))}</strong> (${esc(cfg.icloudFileName)})</p>` : ''}
-
-      <div class="row-wrap">
-        <button class="btn btn-primary btn-sm" data-action="icloud-save">
-          ${hasLinkedICloudFile() ? 'Save to Linked iCloud File' : 'Save / Sync to iCloud Drive'}
-        </button>
-        <label class="btn btn-secondary btn-sm" style="cursor:pointer">
-          Restore &amp; Merge from iCloud Drive
-          <input type="file" id="icloud-import-input" accept=".json,.picubook.json,application/json" hidden />
-        </label>
-      </div>
-
-      <details class="setup-guide">
-        <summary>Option 2 — Automatic Apple CloudKit JS Private Database (Apple Developer)</summary>
-        <div class="form-grid" style="margin-top:10px">
-          <div class="field-wrap">
-            <label class="field-label">CloudKit Container ID</label>
-            <input id="ck-container" class="input" placeholder="iCloud.com.yourorg.piculogbook" value="${esc(cfg.cloudKitContainerId)}" />
+        <button type="button" class="action-row" data-action="export-json">
+          <div>
+            <strong>Export Full JSON Backup</strong>
+            <span>Download all entries &amp; attachments as a portable file</span>
           </div>
-          <div class="field-wrap">
-            <label class="field-label">CloudKit Web API Token</label>
-            <input id="ck-token" class="input" placeholder="API token from CloudKit Console" value="${esc(cfg.cloudKitApiToken)}" />
+          ${UI_ICONS.chevron}
+        </button>
+        <button type="button" class="action-row" data-action="load-samples">
+          <div>
+            <strong>Load Sample PICU Cases</strong>
+            <span>Add 9 anonymized example entries to preview Portfolio charts</span>
           </div>
-        </div>
-        <div class="row-wrap" style="margin-top:10px">
-          <button class="btn btn-secondary btn-sm" data-action="cloudkit-sync">Connect &amp; Sync Apple CloudKit</button>
-        </div>
-        <p style="font-size:12px;color:var(--text-muted);margin:8px 0 0">
-          In Apple CloudKit Console, create record type <code>PICULogbookBackup</code> with String field <code>payload</code> and Int(64) field <code>updatedAt</code>.
-        </p>
-      </details>
-    </section>
-
-    <section class="panel">
-      <div class="panel-header">
-        <div>
-          <h3 class="panel-title">Install on iPhone &amp; Android, Privacy &amp; Data Tools</h3>
-          <p class="panel-sub">Add to Home Screen in Safari (iOS) or Chrome (Android) for a full-screen offline app, or use the Android APK.</p>
-        </div>
-      </div>
-      <div class="row-wrap">
-        <button class="btn btn-secondary btn-sm" data-action="open-privacy">${UI_ICONS.shield} Privacy &amp; Clinical Disclaimer</button>
-        <button class="btn btn-secondary btn-sm" data-action="export-json">${UI_ICONS.download} Export JSON Backup</button>
-        <button class="btn btn-secondary btn-sm" data-action="load-samples">Load Sample Cases</button>
-        <button class="btn btn-danger btn-sm" data-action="wipe-all">Erase All Local Data</button>
+          ${UI_ICONS.chevron}
+        </button>
+        <button type="button" class="action-row danger" data-action="wipe-all">
+          <div>
+            <strong>Erase All Local Data</strong>
+            <span>Permanently clear entries from this device</span>
+          </div>
+          ${UI_ICONS.chevron}
+        </button>
       </div>
     </section>
   `;
@@ -2072,6 +2140,9 @@ document.addEventListener('keydown', (e) => {
 // ================= BOOT =================
 
 async function boot() {
+  if (isAndroidApp()) {
+    document.documentElement.classList.add('android-app');
+  }
   if ('serviceWorker' in navigator && !isAndroidApp()) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }

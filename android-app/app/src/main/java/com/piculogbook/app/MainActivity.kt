@@ -95,7 +95,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#090E1A"))
+            setBackgroundColor(Color.parseColor("#0F766E"))
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -112,7 +112,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(webView)
         setContentView(root)
 
-        // Android 15/16 Edge-to-Edge Window Insets padding
+        // Seamless edge-to-edge: status bar blends directly into the PICU Logbook top banner with zero gap
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()
