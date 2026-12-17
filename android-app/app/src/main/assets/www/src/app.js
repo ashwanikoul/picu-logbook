@@ -189,6 +189,91 @@ function getAndroidMaterialColors() {
   return null;
 }
 
+// ================= APP VERSION & CHANGELOG =================
+const APP_VERSION = '1.7.0';
+const GITHUB_REPO = 'ashwanikoul/picu-logbook';
+
+const VERSION_HISTORY = [
+  {
+    version: '1.7.0',
+    date: '17 Dec 2026',
+    highlights: [
+      'Added About PICU Logbook section developed for PICU trainees and doctors',
+      'Added in-app Check for Updates (GitHub Releases + instant PWA cache refresh)',
+      'Added built-in Version History viewer'
+    ]
+  },
+  {
+    version: '1.6.0',
+    date: '17 Dec 2026',
+    highlights: [
+      'Signed Release APK & Google Play App Bundle (.aab) with v2/v3 signing & R8 optimization',
+      'Fixed top banner spacing on Samsung Galaxy A23 & notched Android screens',
+      'Streamlined 4-tab bottom navigation bar and Google Drive-focused sync settings',
+      'Verified responsive layout across compact, fold, standard, ultra, and tablet Android screens'
+    ]
+  },
+  {
+    version: '1.5.2',
+    date: '12 Dec 2026',
+    highlights: [
+      'Clean borderless Material 3 LOG BOOK logo & adaptive icons across web and Android'
+    ]
+  },
+  {
+    version: '1.5.1',
+    date: '12 Dec 2026',
+    highlights: [
+      'UK GDPR compliance update removing staff name fields from Transports'
+    ]
+  },
+  {
+    version: '1.5.0',
+    date: '12 Dec 2026',
+    highlights: [
+      'Expanded Transports tab to full PCCS Transport Passport fields & matching CSV export'
+    ]
+  },
+  {
+    version: '1.4.0',
+    date: '12 Dec 2026',
+    highlights: [
+      'Material 3 LOG BOOK logo dynamically recoloring with chosen accent & Android 12+ Material You'
+    ]
+  },
+  {
+    version: '1.2.0',
+    date: '12 Dec 2026',
+    highlights: [
+      'Seamless top banner, minimal Day/Night shift hero card, and polished Sync settings'
+    ]
+  },
+  {
+    version: '1.1.0',
+    date: '11 Dec 2026',
+    highlights: [
+      'Light, Dark & System themes, 7 clinical colour palettes, Material Colors Sync, and auto 8 AM / 8 PM shift switching'
+    ]
+  },
+  {
+    version: '1.0.0',
+    date: '11 Dec 2026',
+    highlights: [
+      'Initial release with all 13 PICU clinical, procedure & learning categories, offline IndexedDB storage, ARCP Portfolio analytics, and Google Drive sync'
+    ]
+  }
+];
+
+function compareSemver(a, b) {
+  const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) > (pb[i] || 0)) return 1;
+    if ((pa[i] || 0) < (pb[i] || 0)) return -1;
+  }
+  return 0;
+}
+
 // ================= APP STATE =================
 const state = {
   tab: 'home', // 'home' | 'logbook' | 'portfolio' | 'account'
@@ -199,6 +284,8 @@ const state = {
   storageStats: { count: 0, jsonBytes: 0 },
   storagePersisted: false,
   syncing: false,
+  checkingUpdate: false,
+  updateStatus: null, // null | { state: 'latest'|'available'|'error', latestVersion?, releaseUrl?, apkUrl?, message?, checkedAt }
   currentShift: 'Day',
   materialSource: '', // 'android_you' | 'os_accent' | 'seed' | ''
   proceduresExpanded: true,
@@ -1226,6 +1313,68 @@ function renderAccount() {
         </button>
       </div>
     </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="brand-mark" style="width:44px;height:44px;border-radius:12px">${renderLogoSvg('about')}</div>
+          <div>
+            <h3 class="panel-title">About PICU Logbook</h3>
+            <p class="panel-sub">Developed for PICU trainees and doctors</p>
+          </div>
+        </div>
+        <span class="provider-badge connected">v${esc(APP_VERSION)}</span>
+      </div>
+
+      <p class="sync-desc" style="margin-bottom:12px">
+        An offline-first clinical logbook and ARCP training portfolio built for Paediatric Intensive Care Unit trainees, grid registrars, fellows, and consultants to document daily procedures, cases, transports, and learning securely.
+      </p>
+
+      ${state.updateStatus ? `
+        <div class="sync-card" style="margin-bottom:12px;border-color:${state.updateStatus.state === 'available' ? 'var(--primary)' : 'var(--border)'}">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <div>
+              <strong style="font-size:13.5px;display:block">
+                ${state.updateStatus.state === 'available'
+                  ? `Update Available: v${esc(state.updateStatus.latestVersion)}`
+                  : state.updateStatus.state === 'latest'
+                    ? `Up to date (v${esc(APP_VERSION)})`
+                    : 'Update Check Unavailable'}
+              </strong>
+              <span style="font-size:12px;color:var(--text-muted)">${esc(state.updateStatus.message || '')}</span>
+            </div>
+            ${state.updateStatus.state === 'available' ? `
+              <div class="row-wrap">
+                ${isAndroidApp() && state.updateStatus.apkUrl ? `
+                  <a class="btn btn-primary btn-sm" href="${esc(state.updateStatus.apkUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Download Update (APK)</a>
+                ` : !isAndroidApp() ? `
+                  <button type="button" class="btn btn-primary btn-sm" data-action="apply-web-update">Update &amp; Reload</button>
+                ` : `
+                  <a class="btn btn-primary btn-sm" href="${esc(state.updateStatus.releaseUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">View Release</a>
+                `}
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="action-list">
+        <button type="button" class="action-row" data-action="check-update" ${state.checkingUpdate ? 'disabled' : ''}>
+          <div>
+            <strong>${state.checkingUpdate ? 'Checking for Updates...' : 'Check for App Updates'}</strong>
+            <span>Current version v${esc(APP_VERSION)} · ${isAndroidApp() ? 'Check latest Android release' : 'Check latest web & PWA build'}</span>
+          </div>
+          ${UI_ICONS.chevron}
+        </button>
+        <button type="button" class="action-row" data-action="open-changelog">
+          <div>
+            <strong>Version History</strong>
+            <span>View release notes from v1.0.0 to v${esc(APP_VERSION)}</span>
+          </div>
+          ${UI_ICONS.chevron}
+        </button>
+      </div>
+    </section>
   `;
 }
 
@@ -1343,6 +1492,39 @@ function renderModal() {
           <div class="modal-footer">
             <button class="btn btn-subtle" data-action="close-modal">Cancel</button>
             <button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-action="confirm-modal-ok">${esc(confirmLabel)}</button>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (state.modal.type === 'changelog') {
+    root.innerHTML = `
+      <div class="modal-backdrop" data-close-modal="true">
+        <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Version History">
+          <div class="modal-header">
+            <div class="modal-title-group">
+              <h3 class="modal-title">Version History</h3>
+              <span class="provider-badge connected">v${esc(APP_VERSION)}</span>
+            </div>
+            <button class="icon-btn" data-action="close-modal" aria-label="Close">${UI_ICONS.close}</button>
+          </div>
+          <div class="modal-body">
+            ${VERSION_HISTORY.map((rel, idx) => `
+              <div class="sync-card" style="margin-bottom:10px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+                  <strong style="font-size:14.5px;color:${idx === 0 ? 'var(--primary)' : 'var(--text)'}">v${esc(rel.version)}${idx === 0 ? ' (Current)' : ''}</strong>
+                  <span style="font-size:12px;color:var(--text-muted)">${esc(rel.date)}</span>
+                </div>
+                <ul style="margin:0;padding-left:18px;font-size:13px;color:var(--text-secondary);line-height:1.5">
+                  ${rel.highlights.map((h) => `<li style="margin-bottom:3px">${esc(h)}</li>`).join('')}
+                </ul>
+              </div>
+            `).join('')}
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-primary" data-action="close-modal">Close</button>
           </div>
         </div>
       </div>
@@ -1632,6 +1814,64 @@ async function handleSaveEntry() {
   return saved;
 }
 
+async function checkForAppUpdate() {
+  if (state.checkingUpdate) return;
+  state.checkingUpdate = true;
+  render();
+  try {
+    // Trigger PWA Service Worker update check in parallel when on web
+    if ('serviceWorker' in navigator && !isAndroidApp()) {
+      navigator.serviceWorker.getRegistrations()
+        .then((regs) => regs.forEach((r) => r.update().catch(() => {})))
+        .catch(() => {});
+    }
+
+    const resp = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
+      headers: { Accept: 'application/vnd.github+json' },
+      cache: 'no-store'
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    const latestTag = String(data.tag_name || '').replace(/^v/i, '') || APP_VERSION;
+    const apkAsset = Array.isArray(data.assets)
+      ? data.assets.find((a) => /\.apk$/i.test(a.name || ''))
+      : null;
+
+    if (compareSemver(latestTag, APP_VERSION) > 0) {
+      state.updateStatus = {
+        state: 'available',
+        latestVersion: latestTag,
+        releaseUrl: data.html_url || `https://github.com/${GITHUB_REPO}/releases/latest`,
+        apkUrl: apkAsset?.browser_download_url || null,
+        message: data.name || `New release v${latestTag} is ready to install.`,
+        checkedAt: new Date().toISOString()
+      };
+      showToast(`Update v${latestTag} available!`, 'success');
+    } else {
+      state.updateStatus = {
+        state: 'latest',
+        latestVersion: latestTag,
+        releaseUrl: data.html_url || `https://github.com/${GITHUB_REPO}/releases`,
+        message: 'You are running the latest version of PICU Logbook.',
+        checkedAt: new Date().toISOString()
+      };
+      showToast(`PICU Logbook v${APP_VERSION} is up to date`, 'success');
+    }
+  } catch (err) {
+    state.updateStatus = {
+      state: 'error',
+      message: navigator.onLine
+        ? 'Could not reach GitHub Releases right now. Try again shortly.'
+        : 'You are currently offline. Connect to the internet to check for updates.',
+      checkedAt: new Date().toISOString()
+    };
+    showToast('Unable to check for updates', 'error');
+  } finally {
+    state.checkingUpdate = false;
+    render();
+  }
+}
+
 async function runWithSyncSpinner(fn) {
   state.syncing = true;
   render();
@@ -1864,6 +2104,23 @@ document.addEventListener('click', async (e) => {
   } else if (action === 'open-privacy') {
     state.modal = { type: 'privacy' };
     renderModal();
+  } else if (action === 'open-changelog') {
+    state.modal = { type: 'changelog' };
+    renderModal();
+  } else if (action === 'check-update') {
+    await checkForAppUpdate();
+  } else if (action === 'apply-web-update') {
+    try {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update()));
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch (_) {}
+    window.location.reload();
   } else if (action === 'confirm-modal-ok') {
     const cb = state.modal?.onConfirm;
     if (typeof cb === 'function') await cb();
