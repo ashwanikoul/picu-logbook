@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -104,6 +105,8 @@ class MainActivity : AppCompatActivity() {
         rootView = root
 
         webView = WebView(this).apply {
+            overScrollMode = View.OVER_SCROLL_NEVER
+            setBackgroundColor(Color.TRANSPARENT)
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -112,13 +115,15 @@ class MainActivity : AppCompatActivity() {
         root.addView(webView)
         setContentView(root)
 
-        // Seamless edge-to-edge: status bar blends directly into the PICU Logbook top banner with zero gap
+        // Seamless edge-to-edge: consume system bar + display cutout insets here so WebView never double-pads
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
             )
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
+            WindowInsetsCompat.CONSUMED
         }
 
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)

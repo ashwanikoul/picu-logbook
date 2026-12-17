@@ -30,11 +30,7 @@ import {
   syncWithGoogleDrive,
   saveToICloudDrive,
   importAndMergeFromFile,
-  connectCloudKit,
-  syncWithCloudKit,
   maybeAutoSync,
-  supportsFileSystemAccess,
-  hasLinkedICloudFile,
   isAndroidApp
 } from './sync.js';
 import {
@@ -405,15 +401,9 @@ function getSyncPillInfo() {
       dotClass: active && !cfg.dirty ? '' : 'dirty'
     };
   }
-  if (cfg.storageMode === 'icloud_cloudkit') {
+  if (cfg.storageMode === 'icloud_drive' && cfg.icloudLastSyncAt) {
     return {
-      label: cfg.dirty ? 'iCloud · Pending' : 'iCloud Sync',
-      dotClass: cfg.dirty ? 'dirty' : ''
-    };
-  }
-  if (cfg.storageMode === 'icloud_drive') {
-    return {
-      label: cfg.dirty ? 'iCloud Drive · Unsaved' : 'iCloud Drive',
+      label: cfg.dirty ? 'Backup · Pending' : 'Drive Backup',
       dotClass: cfg.dirty ? 'dirty' : ''
     };
   }
@@ -509,9 +499,6 @@ function render() {
       </button>
       <button class="nav-item ${state.tab === 'logbook' ? 'active' : ''}" data-nav="logbook">
         ${UI_ICONS.list}<span>Logbook</span>
-      </button>
-      <button class="nav-fab" data-action="open-picker" aria-label="Quick Log Entry">
-        ${UI_ICONS.plus}
       </button>
       <button class="nav-item ${state.tab === 'portfolio' ? 'active' : ''}" data-nav="portfolio">
         ${UI_ICONS.chart}<span>Portfolio</span>
@@ -1044,18 +1031,12 @@ function renderAccount() {
         ? `${cfg.googleEmail} · Synced ${formatTimeAgo(cfg.googleLastSyncAt)}`
         : cfg.googleClientId ? 'Client ID saved · Ready to sign in' : 'Connect your personal Google Drive');
 
-  const icloudStatusText = cfg.cloudKitLastSyncAt
-    ? `CloudKit synced ${formatTimeAgo(cfg.cloudKitLastSyncAt)}`
-    : cfg.icloudLastSyncAt
-      ? `Last saved ${formatTimeAgo(cfg.icloudLastSyncAt)}`
-      : 'Works via iOS Files / iCloud Drive';
-
   return `
     <section class="panel">
       <div class="panel-header">
         <div>
           <h3 class="panel-title">Storage &amp; Cloud Sync</h3>
-          <p class="panel-sub">Your logs stay private on-device and sync only to your personal cloud accounts.</p>
+          <p class="panel-sub">Your logs stay private on-device and sync only to your personal Google Drive.</p>
         </div>
       </div>
 
@@ -1076,7 +1057,7 @@ function renderAccount() {
         <div class="toggle-row" style="padding-bottom:2px">
           <div class="toggle-info">
             <strong>Auto-sync on save</strong>
-            <span>Automatically sync changes when Google Drive or iCloud is linked</span>
+            <span>Automatically sync changes when Google Drive is linked</span>
           </div>
           <label class="switch">
             <input type="checkbox" id="toggle-autosync" ${cfg.autoSync ? 'checked' : ''} />
@@ -1098,14 +1079,14 @@ function renderAccount() {
             </div>
           </div>
           <span class="provider-badge ${(gConnected || (onAndroid && cfg.icloudLastSyncAt)) ? 'connected' : 'idle'}">
-            ${gConnected ? 'Connected' : onAndroid ? 'Native' : cfg.googleEmail ? 'Paused' : 'Not Linked'}
+            ${gConnected ? 'Connected' : onAndroid ? 'Ready' : cfg.googleEmail ? 'Paused' : 'Not Linked'}
           </span>
         </div>
 
         ${onAndroid ? `
-          <p class="sync-desc">Save or restore your logbook directly into Google Drive or Files using Android&apos;s native picker—no OAuth setup needed.</p>
+          <p class="sync-desc">Save or restore your logbook directly into Google Drive or device Files using Android&apos;s native picker—no setup needed.</p>
           <div class="row-wrap">
-            <button class="btn btn-primary btn-sm" data-action="icloud-save">Save to Google Drive</button>
+            <button class="btn btn-primary btn-sm" data-action="drive-backup-save">Save to Google Drive</button>
             <label class="btn btn-secondary btn-sm" style="cursor:pointer">
               Restore &amp; Merge
               <input type="file" id="android-import-input" accept=".json,.picubook.json,application/json" hidden />
@@ -1121,9 +1102,16 @@ function renderAccount() {
               ${cfg.googleEmail ? `<button class="btn btn-subtle btn-sm" data-action="google-signout">Disconnect</button>` : ''}
             </div>
           ` : `
-            <p class="sync-desc">Syncs a single private <code>PICU-Logbook-Sync.json</code> file using the restricted <code>drive.file</code> scope.</p>
+            <p class="sync-desc">Syncs a single private <code>PICU-Logbook-Sync.json</code> file using the restricted <code>drive.file</code> scope, or save &amp; restore backup files directly.</p>
+            <div class="row-wrap" style="margin-bottom:6px">
+              <button class="btn btn-primary btn-sm" data-action="drive-backup-save">Save Backup File</button>
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer">
+                Restore &amp; Merge
+                <input type="file" id="icloud-import-input" accept=".json,.picubook.json,application/json" hidden />
+              </label>
+            </div>
           `}
-          <details class="setup-guide" ${!cfg.googleClientId ? '' : ''}>
+          <details class="setup-guide">
             <summary>${cfg.googleClientId ? 'Manage Google OAuth Client ID' : 'Configure Google Drive Auto-Sync'}</summary>
             <div class="field-wrap" style="margin:10px 0">
               <label class="field-label">Google OAuth Web Client ID</label>
@@ -1145,76 +1133,6 @@ function renderAccount() {
           </details>
         `}
       </div>
-
-      <!-- 3. Apple iCloud Sync -->
-      ${onAndroid ? `
-        <details class="setup-guide" style="margin-top:8px">
-          <summary>Cross-platform Apple iCloud / CloudKit options</summary>
-          <div class="sync-card" style="margin-top:10px">
-            <div class="sync-provider-title" style="margin-bottom:6px">Apple CloudKit JS (Optional)</div>
-            <div class="form-grid">
-              <div class="field-wrap">
-                <label class="field-label">CloudKit Container ID</label>
-                <input id="ck-container" class="input" placeholder="iCloud.com.yourorg.piculogbook" value="${esc(cfg.cloudKitContainerId)}" />
-              </div>
-              <div class="field-wrap">
-                <label class="field-label">CloudKit Web API Token</label>
-                <input id="ck-token" class="input" placeholder="API token from CloudKit Console" value="${esc(cfg.cloudKitApiToken)}" />
-              </div>
-            </div>
-            <div class="row-wrap" style="margin-top:10px">
-              <button class="btn btn-secondary btn-sm" data-action="cloudkit-sync">Connect CloudKit</button>
-            </div>
-          </div>
-        </details>
-      ` : `
-        <div class="sync-card">
-          <div class="sync-card-head">
-            <div class="sync-provider-id">
-              <div class="sync-provider-icon" style="background:rgba(14,165,233,0.12);color:#0284c7">
-                ${UI_ICONS.appleCloud}
-              </div>
-              <div>
-                <div class="sync-provider-title">Apple iCloud</div>
-                <div class="sync-provider-meta">${esc(icloudStatusText)}</div>
-              </div>
-            </div>
-            <span class="provider-badge ${(cfg.icloudLastSyncAt || cfg.cloudKitLastSyncAt) ? 'connected' : 'idle'}">
-              ${cfg.cloudKitLastSyncAt ? 'CloudKit' : cfg.icloudLastSyncAt ? 'iCloud Drive' : 'Ready'}
-            </span>
-          </div>
-          <p class="sync-desc">
-            ${supportsFileSystemAccess()
-              ? 'Save directly to a linked file in your iCloud Drive folder, or smart-merge any backup file.'
-              : 'Save to Files → iCloud Drive via the iOS Share Sheet, and smart-merge across iPhone, iPad & Mac.'}
-          </p>
-          <div class="row-wrap">
-            <button class="btn btn-primary btn-sm" data-action="icloud-save">
-              ${hasLinkedICloudFile() ? 'Save to iCloud File' : 'Save to iCloud Drive'}
-            </button>
-            <label class="btn btn-secondary btn-sm" style="cursor:pointer">
-              Restore &amp; Merge
-              <input type="file" id="icloud-import-input" accept=".json,.picubook.json,application/json" hidden />
-            </label>
-          </div>
-          <details class="setup-guide">
-            <summary>Advanced: Apple CloudKit JS Private Database</summary>
-            <div class="form-grid" style="margin-top:10px">
-              <div class="field-wrap">
-                <label class="field-label">CloudKit Container ID</label>
-                <input id="ck-container" class="input" placeholder="iCloud.com.yourorg.piculogbook" value="${esc(cfg.cloudKitContainerId)}" />
-              </div>
-              <div class="field-wrap">
-                <label class="field-label">CloudKit Web API Token</label>
-                <input id="ck-token" class="input" placeholder="API token from CloudKit Console" value="${esc(cfg.cloudKitApiToken)}" />
-              </div>
-            </div>
-            <div class="row-wrap" style="margin-top:10px">
-              <button class="btn btn-secondary btn-sm" data-action="cloudkit-sync">Connect &amp; Sync CloudKit</button>
-            </div>
-          </details>
-        </div>
-      `}
     </section>
 
     <section class="panel">
@@ -1239,8 +1157,8 @@ function renderAccount() {
             <p class="panel-sub">${esc(p.email || p.role || 'Used on ARCP Portfolio printouts')}</p>
           </div>
         </div>
-        <span class="provider-badge ${p.authProvider !== 'local' ? 'connected' : 'idle'}">
-          ${p.authProvider === 'google' ? 'Google Linked' : p.authProvider === 'icloud' ? 'iCloud Linked' : 'Local Profile'}
+        <span class="provider-badge ${p.authProvider === 'google' ? 'connected' : 'idle'}">
+          ${p.authProvider === 'google' ? 'Google Linked' : 'Local Profile'}
         </span>
       </div>
 
@@ -1444,7 +1362,7 @@ function renderModal() {
             <p style="margin-top:0"><strong>1. Educational Portfolio Only (Not a Medical Device):</strong> PICU Logbook is a personal clinical training and Continuing Professional Development (CPD) portfolio tool. It is <em>not</em> a medical device, does not provide clinical decision support, diagnosis, or treatment recommendations, and must not replace official Electronic Health Records (EHR).</p>
             <p><strong>2. Zero Patient-Identifiable Information (No PHI):</strong> Users must never enter patient names, dates of birth, NHS/MRN/hospital identifiers, addresses, or identifiable photographs. Record only anonymized clinical characteristics (e.g., age group, weight, anonymized diagnosis, procedure metrics).</p>
             <p><strong>3. Local-First Privacy &amp; Zero Tracking:</strong> All entries are stored exclusively on your device (IndexedDB). This app contains zero analytics SDKs, zero ads, and transmits zero data to any developer server.</p>
-            <p><strong>4. Optional User-Controlled Cloud Sync:</strong> If you enable Google Drive sync (<code>drive.file</code> scope) or Apple iCloud / CloudKit sync, data is transferred directly from your device to your personal cloud account under your credentials. You may disconnect your account or permanently erase all local data at any time from the Sync &amp; Account tab.</p>
+            <p><strong>4. Optional User-Controlled Cloud Sync:</strong> If you enable Google Drive sync (<code>drive.file</code> scope) or save backup files to your personal Google Drive, data is transferred directly from your device to your personal account under your credentials. You may disconnect your account or permanently erase all local data at any time from the Sync &amp; Account tab.</p>
           </div>
           <div class="modal-footer">
             <button class="btn btn-primary" data-action="close-modal">Understood</button>
@@ -1995,34 +1913,22 @@ document.addEventListener('click', async (e) => {
     await signOutGoogle();
     await reloadAll();
     showToast('Disconnected from Google Drive');
-  } else if (action === 'icloud-save') {
+  } else if (action === 'drive-backup-save') {
     try {
       const res = await runWithSyncSpinner(() => saveToICloudDrive());
       if (res.method === 'web_share') {
-        showToast('Choose "Save to Files → iCloud Drive" to complete sync', 'success');
+        showToast('Choose Google Drive or Files to save your backup', 'success');
       } else {
-        showToast(`Saved ${res.fileName} to iCloud Drive`, 'success');
+        showToast(`Saved backup ${res.fileName}`, 'success');
       }
     } catch (err) {
       if (err.message !== 'Cancelled') showToast(err.message, 'error');
-    }
-  } else if (action === 'cloudkit-sync') {
-    const containerId = document.getElementById('ck-container')?.value || '';
-    const apiToken = document.getElementById('ck-token')?.value || '';
-    try {
-      const res = await runWithSyncSpinner(async () => {
-        await connectCloudKit({ containerId, apiToken });
-        return syncWithCloudKit();
-      });
-      showToast(`Synced Apple CloudKit (+${res.added} new, ${res.updated} updated)`, 'success');
-    } catch (err) {
-      showToast(err.message, 'error');
     }
   } else if (action === 'wipe-all') {
     state.modal = {
       type: 'confirm',
       title: 'Erase All Local Data?',
-      message: 'This permanently deletes all PICU Logbook entries stored on this device. Make sure you have exported a backup or synced to Google Drive / iCloud first.',
+      message: 'This permanently deletes all PICU Logbook entries stored on this device. Make sure you have exported a backup or synced to Google Drive first.',
       confirmLabel: 'Erase All Data',
       danger: true,
       onConfirm: async () => {
