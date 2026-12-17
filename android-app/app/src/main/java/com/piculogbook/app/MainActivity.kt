@@ -1,6 +1,7 @@
 package com.piculogbook.app
 
 import android.annotation.SuppressLint
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -9,6 +10,8 @@ import android.os.Build
 import android.os.Bundle
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
@@ -27,13 +30,24 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
+import java.io.File
 import java.nio.charset.StandardCharsets
 
 class MainActivity : AppCompatActivity() {
+
+    companion object {
+        private const val PREFS_SYNC = "picu_sync_prefs"
+        private const val KEY_LINKED_URI = "linked_uri"
+        private const val KEY_LINKED_NAME = "linked_name"
+        private const val KEY_LINKED_PROVIDER = "linked_provider"
+        private const val PKG_GOOGLE_DRIVE = "com.google.android.apps.docs"
+        private const val DRIVE_ROOT_URI = "content://com.google.android.apps.docs.storage/root"
+    }
 
     private lateinit var rootView: FrameLayout
     private lateinit var webView: WebView
@@ -41,6 +55,17 @@ class MainActivity : AppCompatActivity() {
 
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingSaveContent: String? = null
+
+    private var pendingLinkRequestId: String? = null
+    private var pendingLinkContent: String? = null
+
+    private var pendingShareRequestId: String? = null
+    private var pendingShareFileName: String? = null
+    private var pendingShareDirectDrive: Boolean = false
+
+    private val syncPrefs by lazy {
+        getSharedPreferences(PREFS_SYNC, Context.MODE_PRIVATE)
+    }
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -73,14 +98,209 @@ class MainActivity : AppCompatActivity() {
         pendingSaveContent = null
         val uri = result.data?.data
         if (result.resultCode == RESULT_OK && uri != null && content != null) {
-            try {
-                contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(content.toByteArray(StandardCharsets.UTF_8))
+            Thread {
+                try {
+                    writeTextToUri(uri, content)
+                    runOnUiThread {
+                        Toast.makeText(this, "Saved successfully", Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        Toast.makeText(this, "Save failed: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                    }
                 }
-                Toast.makeText(this, "Saved successfully", Toast.LENGTH_SHORT).show()
+            }.start()
+        }
+    }
+
+    private val linkSyncFileLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val reqId = pendingLinkRequestId
+        val content = pendingLinkContent
+        pendingLinkRequestId = null
+        pendingLinkContent = null
+        if (reqId == null) return@registerForActivityResult
+
+        val uri = result.data?.data
+        if (result.resultCode != RESULT_OK || uri == null || content == null) {
+            emitSyncCallback(reqId, JSONObject().apply {
+                put("ok", false)
+                put("cancelled", true)
+            })
+            return@registerForActivityResult
+        }
+
+        Thread {
+            try {
+                // Release previous linked URI if changing location
+                val prevUriStr = syncPrefs.getString(KEY_LINKED_URI, null)
+                if (!prevUriStr.isNullOrBlank() && prevUriStr != uri.toString()) {
+                    try {
+                        contentResolver.releasePersistableUriPermission(
+                            Uri.parse(prevUriStr),
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        )
+                    } catch (_: Exception) {
+                    }
+                }
+
+                var persisted = false
+                try {
+                    contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    )
+                    persisted = true
+                } catch (_: Exception) {
+                    try {
+                        contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        )
+                        persisted = true
+                    } catch (_: Exception) {
+                        persisted = false
+                    }
+                }
+
+                writeTextToUri(uri, content)
+
+                val displayName = queryDisplayName(uri)
+                val provider = detectProvider(uri)
+
+                if (persisted) {
+                    syncPrefs.edit()
+                        .putString(KEY_LINKED_URI, uri.toString())
+                        .putString(KEY_LINKED_NAME, displayName)
+                        .putString(KEY_LINKED_PROVIDER, provider)
+                        .apply()
+                }
+
+                emitSyncCallback(reqId, JSONObject().apply {
+                    put("ok", true)
+                    put("persisted", persisted)
+                    put("displayName", displayName)
+                    put("provider", provider)
+                })
             } catch (e: Exception) {
-                Toast.makeText(this, "Save failed: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                emitSyncCallback(reqId, JSONObject().apply {
+                    put("ok", false)
+                    put("error", e.localizedMessage ?: "Failed to save sync file")
+                })
             }
+        }.start()
+    }
+
+    private val shareDriveLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val reqId = pendingShareRequestId
+        val fileName = pendingShareFileName ?: "PICU-Logbook-Backup.json"
+        val directDrive = pendingShareDirectDrive
+        pendingShareRequestId = null
+        pendingShareFileName = null
+        pendingShareDirectDrive = false
+        if (reqId == null) return@registerForActivityResult
+
+        emitSyncCallback(reqId, JSONObject().apply {
+            put("ok", true)
+            put("directDrive", directDrive)
+            put("confirmed", result.resultCode == RESULT_OK)
+            put("fileName", fileName)
+        })
+    }
+
+    private fun writeTextToUri(uri: Uri, content: String) {
+        val bytes = content.toByteArray(StandardCharsets.UTF_8)
+        val out = try {
+            contentResolver.openOutputStream(uri, "wt")
+        } catch (_: Exception) {
+            contentResolver.openOutputStream(uri)
+        } ?: throw IllegalStateException("Could not open output stream for selected file")
+        out.use { stream ->
+            stream.write(bytes)
+            stream.flush()
+        }
+    }
+
+    private fun detectProvider(uri: Uri): String {
+        val auth = (uri.authority ?: "").lowercase()
+        return when {
+            auth.contains("docs.storage") || auth.contains("google") -> "google_drive"
+            auth.contains("downloads") || auth.contains("externalstorage") || auth.contains("media") -> "device"
+            else -> "cloud"
+        }
+    }
+
+    private fun queryDisplayName(uri: Uri): String {
+        try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) {
+                        val name = cursor.getString(idx)
+                        if (!name.isNullOrBlank()) return name
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { null } ?: "PICU-Logbook-Sync.json"
+    }
+
+    private fun isGoogleDriveAppInstalled(): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(
+                    PKG_GOOGLE_DRIVE,
+                    android.content.pm.PackageManager.PackageInfoFlags.of(0)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(PKG_GOOGLE_DRIVE, 0)
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun getActiveLinkedUri(): Uri? {
+        val uriStr = syncPrefs.getString(KEY_LINKED_URI, null) ?: return null
+        val uri = try {
+            Uri.parse(uriStr)
+        } catch (_: Exception) {
+            return null
+        }
+        val hasPerm = contentResolver.persistedUriPermissions.any {
+            it.uri == uri && it.isWritePermission
+        }
+        if (!hasPerm) {
+            syncPrefs.edit().clear().apply()
+            return null
+        }
+        return uri
+    }
+
+    private fun clearLinkedSyncInternal() {
+        val uriStr = syncPrefs.getString(KEY_LINKED_URI, null)
+        if (!uriStr.isNullOrBlank()) {
+            try {
+                contentResolver.releasePersistableUriPermission(
+                    Uri.parse(uriStr),
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            } catch (_: Exception) {
+            }
+        }
+        syncPrefs.edit().clear().apply()
+    }
+
+    private fun emitSyncCallback(requestId: String, payload: JSONObject) {
+        runOnUiThread {
+            val js = "window.__picuAndroidSyncCallback && window.__picuAndroidSyncCallback(${JSONObject.quote(requestId)}, $payload);"
+            webView.evaluateJavascript(js, null)
         }
     }
 
@@ -214,6 +434,9 @@ class MainActivity : AppCompatActivity() {
                     if (fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
                         putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                     }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isGoogleDriveAppInstalled()) {
+                        putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(DRIVE_ROOT_URI))
+                    }
                 }
                 return try {
                     fileChooserLauncher.launch(intent)
@@ -302,6 +525,183 @@ class MainActivity : AppCompatActivity() {
                 } catch (_: Exception) {
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun getBackupStatus(): String {
+            val uri = getActiveLinkedUri()
+            return JSONObject().apply {
+                put("linked", uri != null)
+                put("displayName", if (uri != null) (syncPrefs.getString(KEY_LINKED_NAME, null) ?: queryDisplayName(uri)) else "")
+                put("provider", if (uri != null) (syncPrefs.getString(KEY_LINKED_PROVIDER, null) ?: detectProvider(uri)) else "")
+                put("hasGoogleDriveApp", isGoogleDriveAppInstalled())
+            }.toString()
+        }
+
+        @JavascriptInterface
+        fun shareToGoogleDrive(requestId: String, filename: String, content: String) {
+            runOnUiThread {
+                try {
+                    val safeName = filename.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "PICU-Logbook-Backup.json" }
+                    val dir = File(cacheDir, "backups").apply { mkdirs() }
+                    // Clean up old temp files in backups cache
+                    dir.listFiles()?.forEach { old ->
+                        if (System.currentTimeMillis() - old.lastModified() > 24 * 60 * 60 * 1000L) {
+                            old.delete()
+                        }
+                    }
+                    val outFile = File(dir, safeName)
+                    outFile.writeText(content, StandardCharsets.UTF_8)
+
+                    val contentUri = FileProvider.getUriForFile(
+                        this@MainActivity,
+                        "${BuildConfig.APPLICATION_ID}.fileprovider",
+                        outFile
+                    )
+
+                    val hasDrive = isGoogleDriveAppInstalled()
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/json"
+                        putExtra(Intent.EXTRA_STREAM, contentUri)
+                        putExtra(Intent.EXTRA_SUBJECT, safeName)
+                        putExtra(Intent.EXTRA_TITLE, safeName)
+                        clipData = ClipData.newRawUri("PICU Logbook Backup", contentUri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        if (hasDrive) {
+                            setPackage(PKG_GOOGLE_DRIVE)
+                        }
+                    }
+
+                    pendingShareRequestId = requestId
+                    pendingShareFileName = safeName
+                    pendingShareDirectDrive = hasDrive
+
+                    val launchIntent = if (hasDrive && sendIntent.resolveActivity(packageManager) != null) {
+                        sendIntent
+                    } else {
+                        pendingShareDirectDrive = false
+                        sendIntent.setPackage(null)
+                        Intent.createChooser(sendIntent, "Save PICU Logbook to Google Drive")
+                    }
+                    shareDriveLauncher.launch(launchIntent)
+                } catch (e: Exception) {
+                    pendingShareRequestId = null
+                    emitSyncCallback(requestId, JSONObject().apply {
+                        put("ok", false)
+                        put("error", e.localizedMessage ?: "Unable to open Google Drive")
+                    })
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun linkSyncFile(requestId: String, suggestedName: String, initialContent: String) {
+            runOnUiThread {
+                pendingLinkRequestId = requestId
+                pendingLinkContent = initialContent
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                    putExtra(Intent.EXTRA_TITLE, suggestedName.ifBlank { "PICU-Logbook-Sync.json" })
+                    addFlags(
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                    )
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isGoogleDriveAppInstalled()) {
+                        putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(DRIVE_ROOT_URI))
+                    }
+                }
+                try {
+                    linkSyncFileLauncher.launch(intent)
+                } catch (e: Exception) {
+                    pendingLinkRequestId = null
+                    pendingLinkContent = null
+                    emitSyncCallback(requestId, JSONObject().apply {
+                        put("ok", false)
+                        put("error", e.localizedMessage ?: "Unable to open file picker")
+                    })
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun readLinkedFile(requestId: String) {
+            Thread {
+                val uri = getActiveLinkedUri()
+                if (uri == null) {
+                    emitSyncCallback(requestId, JSONObject().apply {
+                        put("ok", false)
+                        put("permissionLost", true)
+                        put("error", "No linked sync file. Choose a Google Drive file first.")
+                    })
+                    return@Thread
+                }
+                try {
+                    val text = contentResolver.openInputStream(uri)?.use { stream ->
+                        stream.bufferedReader(StandardCharsets.UTF_8).readText()
+                    } ?: ""
+                    emitSyncCallback(requestId, JSONObject().apply {
+                        put("ok", true)
+                        put("content", text)
+                        put("displayName", syncPrefs.getString(KEY_LINKED_NAME, null) ?: queryDisplayName(uri))
+                        put("provider", syncPrefs.getString(KEY_LINKED_PROVIDER, null) ?: detectProvider(uri))
+                    })
+                } catch (e: SecurityException) {
+                    clearLinkedSyncInternal()
+                    emitSyncCallback(requestId, JSONObject().apply {
+                        put("ok", false)
+                        put("permissionLost", true)
+                        put("error", "Sync file permission expired. Please link your Google Drive file again.")
+                    })
+                } catch (e: Exception) {
+                    emitSyncCallback(requestId, JSONObject().apply {
+                        put("ok", false)
+                        put("error", e.localizedMessage ?: "Unable to read linked sync file")
+                    })
+                }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun writeLinkedFile(requestId: String, content: String) {
+            Thread {
+                val uri = getActiveLinkedUri()
+                if (uri == null) {
+                    emitSyncCallback(requestId, JSONObject().apply {
+                        put("ok", false)
+                        put("permissionLost", true)
+                        put("error", "No linked sync file. Choose a Google Drive file first.")
+                    })
+                    return@Thread
+                }
+                try {
+                    writeTextToUri(uri, content)
+                    emitSyncCallback(requestId, JSONObject().apply {
+                        put("ok", true)
+                        put("displayName", syncPrefs.getString(KEY_LINKED_NAME, null) ?: queryDisplayName(uri))
+                        put("provider", syncPrefs.getString(KEY_LINKED_PROVIDER, null) ?: detectProvider(uri))
+                    })
+                } catch (e: SecurityException) {
+                    clearLinkedSyncInternal()
+                    emitSyncCallback(requestId, JSONObject().apply {
+                        put("ok", false)
+                        put("permissionLost", true)
+                        put("error", "Sync file permission expired. Please link your Google Drive file again.")
+                    })
+                } catch (e: Exception) {
+                    emitSyncCallback(requestId, JSONObject().apply {
+                        put("ok", false)
+                        put("error", e.localizedMessage ?: "Unable to write to linked sync file")
+                    })
+                }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun unlinkSyncFile(): String {
+            clearLinkedSyncInternal()
+            return JSONObject().apply { put("ok", true) }.toString()
         }
 
         @JavascriptInterface

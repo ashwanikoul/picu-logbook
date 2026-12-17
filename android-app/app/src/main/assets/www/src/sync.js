@@ -1,9 +1,9 @@
 // Cloud & Local Sync Engine for PICU Logbook
 // Supports:
 // 1. Local IndexedDB (offline-first source of truth)
-// 2. Google Drive OAuth 2.0 (Google Identity Services + Drive REST API v3, scope: drive.file)
-// 3. Apple iCloud Drive Direct Sync (Native iOS Files / Web Share API + File System Access API)
-// 4. Apple CloudKit JS Private Database Sync (Sign in with Apple ID + Private CloudKit DB)
+// 2. Native Android Google Drive Sync (Direct Upload to Google Drive App + Persistent SAF Auto-Sync)
+// 3. Web Google Drive OAuth 2.0 (Google Identity Services + Drive REST API v3, scope: drive.file)
+// 4. Direct Backup File Save / Restore & Smart Merge
 
 import {
   getAllEntries,
@@ -19,8 +19,45 @@ const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.goo
 
 let googleAccessToken = null;
 let googleTokenExpiry = 0;
-let linkedFileHandle = null; // File System Access API handle for iCloud Drive / local folder
-let cloudKitContainer = null;
+let linkedFileHandle = null; // File System Access API handle for desktop browsers
+
+// ================= ANDROID ASYNC BRIDGE CALLBACKS =================
+
+const pendingAndroidRequests = new Map();
+let androidReqSeq = 0;
+
+if (typeof window !== 'undefined') {
+  window.__picuAndroidSyncCallback = (requestId, payload) => {
+    const pending = pendingAndroidRequests.get(requestId);
+    if (!pending) return;
+    pendingAndroidRequests.delete(requestId);
+    clearTimeout(pending.timer);
+    pending.resolve(payload || {});
+  };
+}
+
+function callAndroidBridgeAsync(methodName, args = [], timeoutMs = 180000) {
+  return new Promise((resolve, reject) => {
+    const bridge = typeof window !== 'undefined' ? window.AndroidBridge : null;
+    if (!bridge || typeof bridge[methodName] !== 'function') {
+      reject(new Error('This Android build does not support this sync action. Please update the app.'));
+      return;
+    }
+    const requestId = `req_${Date.now()}_${++androidReqSeq}`;
+    const timer = setTimeout(() => {
+      pendingAndroidRequests.delete(requestId);
+      reject(new Error('Sync request timed out. Please try again.'));
+    }, timeoutMs);
+    pendingAndroidRequests.set(requestId, { resolve, reject, timer });
+    try {
+      bridge[methodName](requestId, ...args);
+    } catch (err) {
+      pendingAndroidRequests.delete(requestId);
+      clearTimeout(timer);
+      reject(err);
+    }
+  });
+}
 
 // ================= SMART MERGE =================
 
@@ -31,7 +68,7 @@ export async function buildSyncPayload() {
   ]);
   return {
     format: 'picu-logbook-v1',
-    appVersion: '1.0.0',
+    appVersion: '1.8.0',
     exportedAt: new Date().toISOString(),
     profile: {
       name: profile.name,
@@ -115,7 +152,187 @@ function loadExternalScript(src, globalCheck) {
   });
 }
 
-// ================= GOOGLE DRIVE SYNC =================
+// ================= PLATFORM HELPERS =================
+
+export function isAndroidApp() {
+  return typeof window !== 'undefined' && Boolean(window.AndroidBridge);
+}
+
+export function supportsFileSystemAccess() {
+  return typeof window !== 'undefined' && typeof window.showSaveFilePicker === 'function';
+}
+
+export function hasLinkedBackupFile() {
+  if (isAndroidApp()) {
+    return getAndroidBackupStatus().linked;
+  }
+  return Boolean(linkedFileHandle);
+}
+
+export function getAndroidBackupStatus() {
+  if (!isAndroidApp()) {
+    return { linked: false, displayName: '', provider: '', hasGoogleDriveApp: false };
+  }
+  try {
+    if (typeof window.AndroidBridge.getBackupStatus === 'function') {
+      const parsed = JSON.parse(window.AndroidBridge.getBackupStatus() || '{}');
+      return {
+        linked: Boolean(parsed.linked),
+        displayName: parsed.displayName || '',
+        provider: parsed.provider || '',
+        hasGoogleDriveApp: Boolean(parsed.hasGoogleDriveApp)
+      };
+    }
+  } catch (_) {}
+  return { linked: false, displayName: '', provider: '', hasGoogleDriveApp: false };
+}
+
+// ================= NATIVE ANDROID GOOGLE DRIVE SYNC =================
+
+export async function sendBackupToGoogleDriveApp() {
+  const payload = await buildSyncPayload();
+  const jsonStr = JSON.stringify(payload, null, 2);
+  const fileName = `PICU-Logbook-${new Date().toISOString().slice(0, 10)}.picubook.json`;
+
+  const res = await callAndroidBridgeAsync('shareToGoogleDrive', [fileName, jsonStr]);
+  if (!res.ok) {
+    throw new Error(res.error || 'Could not open Google Drive.');
+  }
+
+  const syncedAt = new Date().toISOString();
+  const currentCfg = await getSyncConfig();
+  const androidStatus = getAndroidBackupStatus();
+
+  // Only switch top-level mode to android_drive if not already linked to a persistent file
+  if (androidStatus.linked) {
+    await saveSyncConfig({
+      androidLastSyncAt: syncedAt,
+      dirty: false
+    });
+  } else {
+    await saveSyncConfig({
+      storageMode: 'android_drive',
+      androidLinked: false,
+      androidFileName: res.fileName || fileName,
+      androidProvider: 'google_drive',
+      androidLastSyncAt: syncedAt,
+      icloudLastSyncAt: null,
+      icloudFileName: '',
+      dirty: false
+    });
+  }
+
+  return {
+    method: res.directDrive ? 'google_drive_app' : 'android_share',
+    directDrive: Boolean(res.directDrive),
+    confirmed: Boolean(res.confirmed),
+    fileName: res.fileName || fileName,
+    syncedAt
+  };
+}
+
+export async function linkAndroidSyncFile() {
+  const payload = await buildSyncPayload();
+  const jsonStr = JSON.stringify(payload, null, 2);
+  const suggestedName = DRIVE_FILE_NAME;
+
+  const res = await callAndroidBridgeAsync('linkSyncFile', [suggestedName, jsonStr]);
+  if (res.cancelled) {
+    throw new Error('Cancelled');
+  }
+  if (!res.ok) {
+    throw new Error(res.error || 'Unable to link sync file.');
+  }
+
+  const syncedAt = new Date().toISOString();
+  const provider = res.provider || 'device';
+  const mode = provider === 'google_drive' ? 'android_drive' : 'android_file';
+
+  await saveSyncConfig({
+    storageMode: mode,
+    androidLinked: Boolean(res.persisted),
+    androidFileName: res.displayName || suggestedName,
+    androidProvider: provider,
+    androidLastSyncAt: syncedAt,
+    icloudLastSyncAt: null,
+    icloudFileName: '',
+    dirty: false
+  });
+
+  return {
+    persisted: Boolean(res.persisted),
+    displayName: res.displayName || suggestedName,
+    provider,
+    syncedAt
+  };
+}
+
+export async function syncAndroidLinkedFile() {
+  const readRes = await callAndroidBridgeAsync('readLinkedFile', []);
+  if (!readRes.ok) {
+    if (readRes.permissionLost) {
+      await saveSyncConfig({
+        storageMode: 'local',
+        androidLinked: false,
+        androidFileName: '',
+        androidProvider: ''
+      });
+    }
+    throw new Error(readRes.error || 'Unable to read linked sync file.');
+  }
+
+  let mergeStats = { added: 0, updated: 0 };
+  if (readRes.content && readRes.content.trim()) {
+    try {
+      const remoteJson = JSON.parse(readRes.content);
+      if (remoteJson && Array.isArray(remoteJson.entries)) {
+        mergeStats = await mergeRemotePayload(remoteJson);
+      }
+    } catch (_) {
+      // Newly created or empty file — overwrite with current payload
+    }
+  }
+
+  const finalPayload = await buildSyncPayload();
+  const writeRes = await callAndroidBridgeAsync('writeLinkedFile', [
+    JSON.stringify(finalPayload, null, 2)
+  ]);
+  if (!writeRes.ok) {
+    if (writeRes.permissionLost) {
+      await saveSyncConfig({
+        storageMode: 'local',
+        androidLinked: false,
+        androidFileName: '',
+        androidProvider: ''
+      });
+    }
+    throw new Error(writeRes.error || 'Unable to save to linked sync file.');
+  }
+
+  const syncedAt = new Date().toISOString();
+  const provider = writeRes.provider || readRes.provider || 'google_drive';
+  const mode = provider === 'google_drive' ? 'android_drive' : 'android_file';
+
+  await saveSyncConfig({
+    storageMode: mode,
+    androidLinked: true,
+    androidFileName: writeRes.displayName || readRes.displayName || DRIVE_FILE_NAME,
+    androidProvider: provider,
+    androidLastSyncAt: syncedAt,
+    icloudLastSyncAt: null,
+    icloudFileName: '',
+    dirty: false
+  });
+
+  return {
+    provider: provider === 'google_drive' ? 'Google Drive' : 'Linked File',
+    displayName: writeRes.displayName || DRIVE_FILE_NAME,
+    syncedAt,
+    ...mergeStats
+  };
+}
+
+// ================= WEB GOOGLE DRIVE OAUTH SYNC =================
 
 export function isGoogleConnected() {
   return Boolean(googleAccessToken && Date.now() < googleTokenExpiry - 30000);
@@ -182,6 +399,10 @@ export async function signInGoogle(clientId) {
 }
 
 export async function signOutGoogle() {
+  return disconnectAllSync();
+}
+
+export async function disconnectAllSync() {
   if (googleAccessToken && window.google?.accounts?.oauth2) {
     try {
       window.google.accounts.oauth2.revoke(googleAccessToken);
@@ -189,10 +410,26 @@ export async function signOutGoogle() {
   }
   googleAccessToken = null;
   googleTokenExpiry = 0;
+  linkedFileHandle = null;
+
+  if (isAndroidApp() && typeof window.AndroidBridge.unlinkSyncFile === 'function') {
+    try {
+      window.AndroidBridge.unlinkSyncFile();
+    } catch (_) {}
+  }
+
   await saveSyncConfig({
     storageMode: 'local',
     googleEmail: '',
-    googleFileId: ''
+    googleFileId: '',
+    googleLastSyncAt: null,
+    icloudLastSyncAt: null,
+    icloudFileName: '',
+    androidLinked: false,
+    androidFileName: '',
+    androidProvider: '',
+    androidLastSyncAt: null,
+    dirty: false
   });
   await saveProfile({ authProvider: 'local', avatarUrl: '' });
 }
@@ -299,40 +536,21 @@ export async function syncWithGoogleDrive() {
   };
 }
 
-// ================= APPLE iCLOUD DRIVE DIRECT SYNC =================
-// Works on iPhone, iPad, Mac (Safari/Chrome) without needing an Apple Developer account!
+// ================= DIRECT BACKUP FILE SAVE (WEB / DESKTOP / LEGACY FALLBACK) =================
 
-export function isAndroidApp() {
-  return typeof window !== 'undefined' && Boolean(window.AndroidBridge);
-}
+export async function saveBackupFile() {
+  // On Android, route directly to the native Google Drive uploader instead of Downloads
+  if (isAndroidApp()) {
+    if (typeof window.AndroidBridge.shareToGoogleDrive === 'function') {
+      return sendBackupToGoogleDriveApp();
+    }
+  }
 
-export function supportsFileSystemAccess() {
-  return typeof window !== 'undefined' && typeof window.showSaveFilePicker === 'function';
-}
-
-export function hasLinkedICloudFile() {
-  return Boolean(linkedFileHandle);
-}
-
-export async function saveToICloudDrive() {
   const payload = await buildSyncPayload();
   const jsonStr = JSON.stringify(payload, null, 2);
   const fileName = `PICU-Logbook-${new Date().toISOString().slice(0, 10)}.picubook.json`;
 
-  // Path 0: Native Android Storage Access Framework (saves directly to Google Drive or device Files!)
-  if (isAndroidApp() && typeof window.AndroidBridge.saveFile === 'function') {
-    window.AndroidBridge.saveFile(fileName, 'application/json', jsonStr);
-    const syncedAt = new Date().toISOString();
-    await saveSyncConfig({
-      storageMode: 'icloud_drive',
-      icloudLastSyncAt: syncedAt,
-      icloudFileName: fileName,
-      dirty: false
-    });
-    return { method: 'android_saf', fileName, syncedAt };
-  }
-
-  // Path 1: File System Access API (macOS/desktop Chrome/Edge — user selects iCloud Drive folder once!)
+  // Path 1: File System Access API (desktop Chrome/Edge)
   if (supportsFileSystemAccess()) {
     try {
       if (!linkedFileHandle) {
@@ -352,7 +570,7 @@ export async function saveToICloudDrive() {
 
       const syncedAt = new Date().toISOString();
       await saveSyncConfig({
-        storageMode: 'icloud_drive',
+        storageMode: 'drive_file',
         icloudLastSyncAt: syncedAt,
         icloudFileName: linkedFileHandle.name,
         dirty: false
@@ -360,22 +578,21 @@ export async function saveToICloudDrive() {
       return { method: 'fs_handle', fileName: linkedFileHandle.name, syncedAt };
     } catch (err) {
       if (err.name === 'AbortError') throw new Error('Cancelled');
-      // Fall through to share/download
     }
   }
 
-  // Path 2: Native iOS / iPadOS / Android Web Share Sheet -> "Save to Files -> iCloud Drive"
+  // Path 2: Native Web Share Sheet
   const file = new File([jsonStr], fileName, { type: 'application/json' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({
         title: 'PICU Logbook Backup',
-        text: 'Save to iCloud Drive (Files) to keep your PICU Logbook synced across Apple devices.',
+        text: 'Save to Google Drive or Files to keep your PICU Logbook backed up.',
         files: [file]
       });
       const syncedAt = new Date().toISOString();
       await saveSyncConfig({
-        storageMode: 'icloud_drive',
+        storageMode: 'drive_file',
         icloudLastSyncAt: syncedAt,
         icloudFileName: fileName,
         dirty: false
@@ -386,7 +603,7 @@ export async function saveToICloudDrive() {
     }
   }
 
-  // Path 3: Universal file download fallback (saves directly to Downloads / iCloud Drive on iOS Safari)
+  // Path 3: Browser file download fallback
   const blob = new Blob([jsonStr], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -399,7 +616,7 @@ export async function saveToICloudDrive() {
 
   const syncedAt = new Date().toISOString();
   await saveSyncConfig({
-    storageMode: 'icloud_drive',
+    storageMode: 'drive_file',
     icloudLastSyncAt: syncedAt,
     icloudFileName: fileName,
     dirty: false
@@ -407,123 +624,19 @@ export async function saveToICloudDrive() {
   return { method: 'download', fileName, syncedAt };
 }
 
+// Backwards-compatible export alias
+export const saveToICloudDrive = saveBackupFile;
+
 export async function importAndMergeFromFile(file) {
   const text = await file.text();
   const parsed = JSON.parse(text);
   const stats = await mergeRemotePayload(parsed);
   const syncedAt = new Date().toISOString();
-  await saveSyncConfig({
-    icloudLastSyncAt: syncedAt,
-    icloudFileName: file.name,
-    dirty: false
-  });
+  const syncUpdate = isAndroidApp()
+    ? { androidLastSyncAt: syncedAt, dirty: false }
+    : { icloudLastSyncAt: syncedAt, dirty: false };
+  await saveSyncConfig(syncUpdate);
   return { fileName: file.name, syncedAt, ...stats };
-}
-
-// ================= APPLE CLOUDKIT JS PRIVATE DB SYNC =================
-// Full real CloudKit JS integration for automatic iCloud Private Database sync
-
-export async function connectCloudKit({ containerId, apiToken, environment = 'production' }) {
-  const cId = (containerId || '').trim();
-  const tok = (apiToken || '').trim();
-  if (!cId || !tok) {
-    throw new Error('Enter both your Apple CloudKit Container ID and Web API Token.');
-  }
-  await saveSyncConfig({
-    cloudKitContainerId: cId,
-    cloudKitApiToken: tok,
-    cloudKitEnvironment: environment
-  });
-
-  await loadExternalScript(
-    'https://cdn.apple-cloudkit.com/ck/2/cloudkit.js',
-    () => Boolean(window.CloudKit)
-  );
-
-  window.CloudKit.configure({
-    containers: [
-      {
-        containerIdentifier: cId,
-        apiTokenAuth: {
-          apiToken: tok,
-          persist: true
-        },
-        environment
-      }
-    ]
-  });
-
-  cloudKitContainer = window.CloudKit.getDefaultContainer();
-  const userIdentity = await cloudKitContainer.setUpAuth();
-
-  if (!userIdentity) {
-    // CloudKit renders an Apple sign-in button or redirects; prompt user clearly
-    throw new Error('CloudKit configured. Complete Apple ID sign-in in the Apple prompt, then tap Sync Now.');
-  }
-
-  const recordName = userIdentity.userRecordName || 'apple-user';
-  await saveProfile({ authProvider: 'icloud' });
-  await saveSyncConfig({
-    storageMode: 'icloud_cloudkit',
-    cloudKitUserRecordName: recordName
-  });
-
-  return { userRecordName: recordName };
-}
-
-export async function syncWithCloudKit() {
-  const cfg = await getSyncConfig();
-  if (!cloudKitContainer) {
-    await connectCloudKit({
-      containerId: cfg.cloudKitContainerId,
-      apiToken: cfg.cloudKitApiToken,
-      environment: cfg.cloudKitEnvironment || 'production'
-    });
-  }
-
-  const privateDB = cloudKitContainer.privateCloudDatabase;
-  const recordName = 'picu-logbook-primary';
-  let mergeStats = { added: 0, updated: 0 };
-  let existingRecordTag = null;
-
-  try {
-    const fetchResp = await privateDB.fetchRecords(recordName);
-    if (!fetchResp.hasErrors && fetchResp.records?.length) {
-      const rec = fetchResp.records[0];
-      existingRecordTag = rec.recordChangeTag;
-      const rawJson = rec.fields?.payload?.value;
-      if (rawJson) {
-        mergeStats = await mergeRemotePayload(JSON.parse(rawJson));
-      }
-    }
-  } catch (_) {
-    // First-time sync; record does not exist yet
-  }
-
-  const finalPayload = await buildSyncPayload();
-  const record = {
-    recordType: 'PICULogbookBackup',
-    recordName,
-    ...(existingRecordTag ? { recordChangeTag: existingRecordTag } : {}),
-    fields: {
-      payload: { value: JSON.stringify(finalPayload) },
-      updatedAt: { value: Date.now() }
-    }
-  };
-
-  const saveResp = await privateDB.saveRecords(record);
-  if (saveResp.hasErrors) {
-    throw new Error(saveResp.errors?.[0]?.reason || 'CloudKit save failed.');
-  }
-
-  const syncedAt = new Date().toISOString();
-  await saveSyncConfig({
-    storageMode: 'icloud_cloudkit',
-    cloudKitLastSyncAt: syncedAt,
-    dirty: false
-  });
-
-  return { provider: 'Apple iCloud (CloudKit)', syncedAt, ...mergeStats };
 }
 
 // ================= AUTO-SYNC HOOK =================
@@ -532,14 +645,19 @@ export async function maybeAutoSync() {
   const cfg = await getSyncConfig();
   if (!cfg.autoSync) return null;
 
+  if (isAndroidApp()) {
+    const status = getAndroidBackupStatus();
+    if (status.linked) {
+      return syncAndroidLinkedFile();
+    }
+    return null;
+  }
+
   if (cfg.storageMode === 'google_drive' && isGoogleConnected()) {
     return syncWithGoogleDrive();
   }
-  if (cfg.storageMode === 'icloud_drive' && linkedFileHandle) {
-    return saveToICloudDrive();
-  }
-  if (cfg.storageMode === 'icloud_cloudkit' && cloudKitContainer) {
-    return syncWithCloudKit();
+  if ((cfg.storageMode === 'drive_file' || cfg.storageMode === 'icloud_drive') && linkedFileHandle) {
+    return saveBackupFile();
   }
   return null;
 }

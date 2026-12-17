@@ -1,10 +1,10 @@
-const CACHE_NAME = 'picu-logbook-v14';
+const CACHE_NAME = 'picu-logbook-v15';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=1.7.0',
+  './styles.css?v=1.8.0',
   './manifest.webmanifest',
-  './icons/icon.svg?v=1.7.0',
+  './icons/icon.svg?v=1.8.0',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
@@ -13,7 +13,7 @@ const ASSETS = [
   './src/db.js',
   './src/sync.js',
   './src/export.js',
-  './src/app.js?v=1.7.0'
+  './src/app.js?v=1.8.0'
 ];
 
 self.addEventListener('install', (event) => {
