@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>PICU Logbook — Google Drive Sign-In</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f766e;
+      color: #0f172a;
+    }
+    .card {
+      width: 100%;
+      max-width: 400px;
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: 0 20px 45px rgba(2, 6, 23, 0.25);
+      text-align: center;
+    }
+    h1 { font-size: 20px; margin: 0 0 8px; color: #0f172a; }
+    p { font-size: 14px; line-height: 1.5; color: #475569; margin: 0 0 20px; }
+    .btn {
+      display: inline-block;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 13px 18px;
+      border-radius: 12px;
+      background: #0f766e;
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .sub {
+      margin-top: 14px;
+      font-size: 12px;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1 id="title">Returning to PICU Logbook…</h1>
+    <p id="msg">Completing your Google Drive sign-in securely. Tap the button below if the app does not reopen automatically.</p>
+    <a id="return-btn" class="btn" href="com.piculogbook.app://oauth-callback">Return to PICU Logbook</a>
+    <div class="sub">Zero-server direct handoff — your token stays strictly on your device.</div>
+  </main>
+
+  <script>
+    (function () {
+      var hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
+      var queryParams = new URLSearchParams(window.location.search || '');
+      var merged = new URLSearchParams();
+      ['access_token', 'expires_in', 'token_type', 'scope', 'state', 'error', 'error_description'].forEach(function (k) {
+        var val = hashParams.get(k) || queryParams.get(k);
+        if (val) merged.set(k, val);
+      });
+
+      // Immediately clear token from browser history/address bar
+      try {
+        window.history.replaceState(null, '', window.location.pathname);
+      } catch (_) {}
+
+      var qs = merged.toString();
+      var appUri = 'com.piculogbook.app://oauth-callback' + (qs ? '?' + qs : '');
+      var intentUri = 'intent://oauth-callback' + (qs ? '?' + qs : '') + '#Intent;scheme=com.piculogbook.app;package=com.piculogbook.app;end';
+
+      var btn = document.getElementById('return-btn');
+      var title = document.getElementById('title');
+      var msg = document.getElementById('msg');
+
+      if (!qs) {
+        title.textContent = 'PICU Logbook OAuth Callback';
+        msg.textContent = 'Start Google Drive sign-in from inside the PICU Logbook Android app.';
+        btn.href = 'com.piculogbook.app://oauth-callback';
+        return;
+      }
+
+      if (merged.get('error')) {
+        title.textContent = 'Google Sign-In Cancelled';
+        msg.textContent = merged.get('error_description') || merged.get('error');
+      }
+
+      var isAndroid = /Android/i.test(navigator.userAgent || '');
+      btn.href = isAndroid ? intentUri : appUri;
+
+      // Trigger automatic return to Android app
+      try {
+        window.location.replace(appUri);
+      } catch (_) {
+        window.location.href = btn.href;
+      }
+    })();
+  </script>
+</body>
+</html>

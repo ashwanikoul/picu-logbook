@@ -8,10 +8,13 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
@@ -37,6 +40,7 @@ import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.security.SecureRandom
 
 class MainActivity : AppCompatActivity() {
 
@@ -45,13 +49,22 @@ class MainActivity : AppCompatActivity() {
         private const val KEY_LINKED_URI = "linked_uri"
         private const val KEY_LINKED_NAME = "linked_name"
         private const val KEY_LINKED_PROVIDER = "linked_provider"
+
+        private const val PREFS_OAUTH = "picu_oauth_prefs"
+        private const val KEY_ACCESS_TOKEN = "access_token"
+        private const val KEY_TOKEN_EXPIRY = "token_expiry"
+        private const val KEY_PENDING_STATE = "pending_state"
+
         private const val PKG_GOOGLE_DRIVE = "com.google.android.apps.docs"
         private const val DRIVE_ROOT_URI = "content://com.google.android.apps.docs.storage/root"
+        private const val OAUTH_SCHEME = "com.piculogbook.app"
+        private const val OAUTH_HOST = "oauth-callback"
     }
 
     private lateinit var rootView: FrameLayout
     private lateinit var webView: WebView
     private var printWebView: WebView? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingSaveContent: String? = null
@@ -63,8 +76,15 @@ class MainActivity : AppCompatActivity() {
     private var pendingShareFileName: String? = null
     private var pendingShareDirectDrive: Boolean = false
 
+    private var pendingOAuthRequestId: String? = null
+    private var oauthLaunched: Boolean = false
+
     private val syncPrefs by lazy {
         getSharedPreferences(PREFS_SYNC, Context.MODE_PRIVATE)
+    }
+
+    private val oauthPrefs by lazy {
+        getSharedPreferences(PREFS_OAUTH, Context.MODE_PRIVATE)
     }
 
     private val fileChooserLauncher = registerForActivityResult(
@@ -133,7 +153,6 @@ class MainActivity : AppCompatActivity() {
 
         Thread {
             try {
-                // Release previous linked URI if changing location
                 val prevUriStr = syncPrefs.getString(KEY_LINKED_URI, null)
                 if (!prevUriStr.isNullOrBlank() && prevUriStr != uri.toString()) {
                     try {
@@ -297,6 +316,100 @@ class MainActivity : AppCompatActivity() {
         syncPrefs.edit().clear().apply()
     }
 
+    private fun parseFragmentParams(fragment: String?): Map<String, String> {
+        if (fragment.isNullOrBlank()) return emptyMap()
+        val map = mutableMapOf<String, String>()
+        for (pair in fragment.split("&")) {
+            val eq = pair.indexOf('=')
+            if (eq > 0) {
+                val k = Uri.decode(pair.substring(0, eq))
+                val v = Uri.decode(pair.substring(eq + 1))
+                map[k] = v
+            }
+        }
+        return map
+    }
+
+    private fun isOAuthCallbackIntent(intent: Intent?): Boolean {
+        val data = intent?.data ?: return false
+        return data.scheme == OAUTH_SCHEME && data.host == OAUTH_HOST
+    }
+
+    private fun handleOAuthCallbackUri(uri: Uri) {
+        val reqId = pendingOAuthRequestId
+        pendingOAuthRequestId = null
+        oauthLaunched = false
+
+        val frag = parseFragmentParams(uri.fragment)
+        fun param(key: String): String? = uri.getQueryParameter(key) ?: frag[key]
+
+        val expectedState = oauthPrefs.getString(KEY_PENDING_STATE, null)
+        oauthPrefs.edit().remove(KEY_PENDING_STATE).apply()
+
+        val error = param("error")
+        val errorDesc = param("error_description")
+        val accessToken = param("access_token")
+        val expiresIn = param("expires_in")?.toLongOrNull() ?: 3600L
+        val returnedState = param("state")
+
+        if (!error.isNullOrBlank()) {
+            val payload = JSONObject().apply {
+                put("ok", false)
+                put("cancelled", error == "access_denied")
+                put("error", errorDesc ?: error)
+            }
+            if (reqId != null) emitSyncCallback(reqId, payload)
+            return
+        }
+
+        if (!expectedState.isNullOrBlank() && returnedState != expectedState) {
+            val payload = JSONObject().apply {
+                put("ok", false)
+                put("error", "OAuth security state mismatch. Please try signing in again.")
+            }
+            if (reqId != null) emitSyncCallback(reqId, payload)
+            return
+        }
+
+        if (accessToken.isNullOrBlank()) {
+            val payload = JSONObject().apply {
+                put("ok", false)
+                put("cancelled", true)
+                put("error", "No access token returned by Google.")
+            }
+            if (reqId != null) emitSyncCallback(reqId, payload)
+            return
+        }
+
+        val expiresAt = System.currentTimeMillis() + expiresIn * 1000L
+        oauthPrefs.edit()
+            .putString(KEY_ACCESS_TOKEN, accessToken)
+            .putLong(KEY_TOKEN_EXPIRY, expiresAt)
+            .apply()
+
+        if (reqId != null) {
+            emitSyncCallback(reqId, JSONObject().apply {
+                put("ok", true)
+                put("accessToken", accessToken)
+                put("expiresIn", expiresIn)
+                put("expiresAt", expiresAt)
+            })
+        } else {
+            // Activity was recreated during browser login; notify JS directly
+            runOnUiThread {
+                val payload = JSONObject().apply {
+                    put("accessToken", accessToken)
+                    put("expiresIn", expiresIn)
+                    put("expiresAt", expiresAt)
+                }
+                webView.evaluateJavascript(
+                    "window.__picuAndroidOAuthRestored && window.__picuAndroidOAuthRestored($payload);",
+                    null
+                )
+            }
+        }
+    }
+
     private fun emitSyncCallback(requestId: String, payload: JSONObject) {
         runOnUiThread {
             val js = "window.__picuAndroidSyncCallback && window.__picuAndroidSyncCallback(${JSONObject.quote(requestId)}, $payload);"
@@ -384,7 +497,6 @@ class MainActivity : AppCompatActivity() {
                 request: WebResourceRequest
             ): Boolean {
                 val host = request.url.host ?: return false
-                // Keep app assets inside WebView; open external reference links safely in system browser
                 if (host == "appassets.androidplatform.net") {
                     return false
                 }
@@ -450,7 +562,6 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                // Close any open in-app modal before exiting
                 webView.evaluateJavascript(
                     "(function(){var m=document.querySelector('.modal-backdrop');if(m){document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return 'closed';}return 'none';})()"
                 ) { res ->
@@ -466,13 +577,41 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
+        // If launched directly from OAuth redirect after process death, store token before loading WebView
+        if (isOAuthCallbackIntent(intent)) {
+            intent.data?.let { handleOAuthCallbackUri(it) }
+        }
+
         loadAppUrl(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (isOAuthCallbackIntent(intent)) {
+            intent.data?.let { handleOAuthCallbackUri(it) }
+            return
+        }
         loadAppUrl(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // If user returned from browser without completing Google Sign-In, cancel cleanly
+        if (oauthLaunched && pendingOAuthRequestId != null) {
+            val pendingId = pendingOAuthRequestId
+            mainHandler.postDelayed({
+                if (oauthLaunched && pendingOAuthRequestId == pendingId && pendingId != null) {
+                    oauthLaunched = false
+                    pendingOAuthRequestId = null
+                    oauthPrefs.edit().remove(KEY_PENDING_STATE).apply()
+                    emitSyncCallback(pendingId, JSONObject().apply {
+                        put("ok", false)
+                        put("cancelled", true)
+                    })
+                }
+            }, 450L)
+        }
     }
 
     private fun loadAppUrl(intent: Intent?) {
@@ -528,6 +667,75 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun startGoogleOAuth(requestId: String, clientId: String, redirectUri: String, scopes: String) {
+            runOnUiThread {
+                val trimmedId = clientId.trim()
+                if (trimmedId.isBlank()) {
+                    emitSyncCallback(requestId, JSONObject().apply {
+                        put("ok", false)
+                        put("error", "Please enter your Google OAuth Web Client ID first.")
+                    })
+                    return@runOnUiThread
+                }
+
+                val stateBytes = ByteArray(18)
+                SecureRandom().nextBytes(stateBytes)
+                val stateToken = Base64.encodeToString(
+                    stateBytes,
+                    Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+                )
+                oauthPrefs.edit().putString(KEY_PENDING_STATE, stateToken).apply()
+
+                val authUri = Uri.parse("https://accounts.google.com/o/oauth2/v2/auth")
+                    .buildUpon()
+                    .appendQueryParameter("client_id", trimmedId)
+                    .appendQueryParameter("redirect_uri", redirectUri)
+                    .appendQueryParameter("response_type", "token")
+                    .appendQueryParameter("scope", scopes)
+                    .appendQueryParameter("include_granted_scopes", "true")
+                    .appendQueryParameter("state", stateToken)
+                    .appendQueryParameter("prompt", "select_account")
+                    .build()
+
+                pendingOAuthRequestId = requestId
+                oauthLaunched = true
+
+                try {
+                    val intent = Intent(Intent.ACTION_VIEW, authUri).apply {
+                        addCategory(Intent.CATEGORY_BROWSABLE)
+                    }
+                    startActivity(intent)
+                } catch (e: Exception) {
+                    pendingOAuthRequestId = null
+                    oauthLaunched = false
+                    oauthPrefs.edit().remove(KEY_PENDING_STATE).apply()
+                    emitSyncCallback(requestId, JSONObject().apply {
+                        put("ok", false)
+                        put("error", "No web browser found to complete Google sign-in.")
+                    })
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun getStoredGoogleToken(): String {
+            val token = oauthPrefs.getString(KEY_ACCESS_TOKEN, null)
+            val expiry = oauthPrefs.getLong(KEY_TOKEN_EXPIRY, 0L)
+            val valid = !token.isNullOrBlank() && System.currentTimeMillis() < expiry - 30_000L
+            return JSONObject().apply {
+                put("valid", valid)
+                put("accessToken", if (valid) token else "")
+                put("expiresAt", if (valid) expiry else 0L)
+            }.toString()
+        }
+
+        @JavascriptInterface
+        fun clearStoredGoogleToken(): String {
+            oauthPrefs.edit().clear().apply()
+            return JSONObject().apply { put("ok", true) }.toString()
+        }
+
+        @JavascriptInterface
         fun getBackupStatus(): String {
             val uri = getActiveLinkedUri()
             return JSONObject().apply {
@@ -535,6 +743,7 @@ class MainActivity : AppCompatActivity() {
                 put("displayName", if (uri != null) (syncPrefs.getString(KEY_LINKED_NAME, null) ?: queryDisplayName(uri)) else "")
                 put("provider", if (uri != null) (syncPrefs.getString(KEY_LINKED_PROVIDER, null) ?: detectProvider(uri)) else "")
                 put("hasGoogleDriveApp", isGoogleDriveAppInstalled())
+                put("supportsDirectOAuth", true)
             }.toString()
         }
 
@@ -544,7 +753,6 @@ class MainActivity : AppCompatActivity() {
                 try {
                     val safeName = filename.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "PICU-Logbook-Backup.json" }
                     val dir = File(cacheDir, "backups").apply { mkdirs() }
-                    // Clean up old temp files in backups cache
                     dir.listFiles()?.forEach { old ->
                         if (System.currentTimeMillis() - old.lastModified() > 24 * 60 * 60 * 1000L) {
                             old.delete()
@@ -581,14 +789,14 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         pendingShareDirectDrive = false
                         sendIntent.setPackage(null)
-                        Intent.createChooser(sendIntent, "Save PICU Logbook to Google Drive")
+                        Intent.createChooser(sendIntent, "Save PICU Logbook Backup")
                     }
                     shareDriveLauncher.launch(launchIntent)
                 } catch (e: Exception) {
                     pendingShareRequestId = null
                     emitSyncCallback(requestId, JSONObject().apply {
                         put("ok", false)
-                        put("error", e.localizedMessage ?: "Unable to open Google Drive")
+                        put("error", e.localizedMessage ?: "Unable to share backup")
                     })
                 }
             }
@@ -633,7 +841,7 @@ class MainActivity : AppCompatActivity() {
                     emitSyncCallback(requestId, JSONObject().apply {
                         put("ok", false)
                         put("permissionLost", true)
-                        put("error", "No linked sync file. Choose a Google Drive file first.")
+                        put("error", "No linked sync file.")
                     })
                     return@Thread
                 }
@@ -652,7 +860,7 @@ class MainActivity : AppCompatActivity() {
                     emitSyncCallback(requestId, JSONObject().apply {
                         put("ok", false)
                         put("permissionLost", true)
-                        put("error", "Sync file permission expired. Please link your Google Drive file again.")
+                        put("error", "Sync file permission expired. Please link the file again.")
                     })
                 } catch (e: Exception) {
                     emitSyncCallback(requestId, JSONObject().apply {
@@ -671,7 +879,7 @@ class MainActivity : AppCompatActivity() {
                     emitSyncCallback(requestId, JSONObject().apply {
                         put("ok", false)
                         put("permissionLost", true)
-                        put("error", "No linked sync file. Choose a Google Drive file first.")
+                        put("error", "No linked sync file.")
                     })
                     return@Thread
                 }
@@ -687,7 +895,7 @@ class MainActivity : AppCompatActivity() {
                     emitSyncCallback(requestId, JSONObject().apply {
                         put("ok", false)
                         put("permissionLost", true)
-                        put("error", "Sync file permission expired. Please link your Google Drive file again.")
+                        put("error", "Sync file permission expired. Please link the file again.")
                     })
                 } catch (e: Exception) {
                     emitSyncCallback(requestId, JSONObject().apply {

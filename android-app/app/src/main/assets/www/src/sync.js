@@ -16,10 +16,39 @@ import {
 
 const DRIVE_FILE_NAME = 'PICU-Logbook-Sync.json';
 const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile';
+export const ANDROID_OAUTH_REDIRECT_URI = 'https://ashwanikoul.github.io/picu-logbook/oauth-callback.html';
+export const WEB_OAUTH_ORIGIN = 'https://ashwanikoul.github.io';
 
 let googleAccessToken = null;
 let googleTokenExpiry = 0;
 let linkedFileHandle = null; // File System Access API handle for desktop browsers
+
+// Hydrate any still-valid Google OAuth token saved natively on Android
+export function restoreAndroidGoogleToken() {
+  if (typeof window === 'undefined' || !window.AndroidBridge) return false;
+  try {
+    if (typeof window.AndroidBridge.getStoredGoogleToken === 'function') {
+      const parsed = JSON.parse(window.AndroidBridge.getStoredGoogleToken() || '{}');
+      if (parsed.valid && parsed.accessToken) {
+        googleAccessToken = parsed.accessToken;
+        googleTokenExpiry = Number(parsed.expiresAt) || (Date.now() + 3000 * 1000);
+        return true;
+      }
+    }
+  } catch (_) {}
+  return false;
+}
+
+if (typeof window !== 'undefined') {
+  restoreAndroidGoogleToken();
+  window.__picuAndroidOAuthRestored = (data) => {
+    if (data && data.accessToken) {
+      googleAccessToken = data.accessToken;
+      googleTokenExpiry = Number(data.expiresAt) || (Date.now() + (Number(data.expiresIn) || 3600) * 1000);
+      window.dispatchEvent(new CustomEvent('picu-oauth-restored'));
+    }
+  };
+}
 
 // ================= ANDROID ASYNC BRIDGE CALLBACKS =================
 
@@ -68,7 +97,7 @@ export async function buildSyncPayload() {
   ]);
   return {
     format: 'picu-logbook-v1',
-    appVersion: '1.8.0',
+    appVersion: '1.9.0',
     exportedAt: new Date().toISOString(),
     profile: {
       name: profile.name,
@@ -171,7 +200,7 @@ export function hasLinkedBackupFile() {
 
 export function getAndroidBackupStatus() {
   if (!isAndroidApp()) {
-    return { linked: false, displayName: '', provider: '', hasGoogleDriveApp: false };
+    return { linked: false, displayName: '', provider: '', hasGoogleDriveApp: false, supportsDirectOAuth: false };
   }
   try {
     if (typeof window.AndroidBridge.getBackupStatus === 'function') {
@@ -180,11 +209,12 @@ export function getAndroidBackupStatus() {
         linked: Boolean(parsed.linked),
         displayName: parsed.displayName || '',
         provider: parsed.provider || '',
-        hasGoogleDriveApp: Boolean(parsed.hasGoogleDriveApp)
+        hasGoogleDriveApp: Boolean(parsed.hasGoogleDriveApp),
+        supportsDirectOAuth: Boolean(parsed.supportsDirectOAuth)
       };
     }
   } catch (_) {}
-  return { linked: false, displayName: '', provider: '', hasGoogleDriveApp: false };
+  return { linked: false, displayName: '', provider: '', hasGoogleDriveApp: false, supportsDirectOAuth: false };
 }
 
 // ================= NATIVE ANDROID GOOGLE DRIVE SYNC =================
@@ -335,15 +365,61 @@ export async function syncAndroidLinkedFile() {
 // ================= WEB GOOGLE DRIVE OAUTH SYNC =================
 
 export function isGoogleConnected() {
+  if (!googleAccessToken && isAndroidApp()) {
+    restoreAndroidGoogleToken();
+  }
   return Boolean(googleAccessToken && Date.now() < googleTokenExpiry - 30000);
+}
+
+async function fetchAndSaveGoogleProfile() {
+  try {
+    const userResp = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${googleAccessToken}` }
+    });
+    if (userResp.ok) {
+      const info = await userResp.json();
+      const current = await getProfile();
+      await saveProfile({
+        name: current.name || info.name || '',
+        email: info.email || current.email || '',
+        avatarUrl: info.picture || '',
+        authProvider: 'google'
+      });
+      await saveSyncConfig({
+        storageMode: 'google_drive',
+        googleEmail: info.email || ''
+      });
+      return { email: info.email, name: info.name, picture: info.picture };
+    }
+  } catch (_) {}
+  await saveSyncConfig({ storageMode: 'google_drive' });
+  return { email: '' };
 }
 
 export async function signInGoogle(clientId) {
   const trimmed = (clientId || '').trim();
   if (!trimmed) {
-    throw new Error('Please enter your Google OAuth Client ID first.');
+    throw new Error('Please enter your Google OAuth Web Client ID first.');
   }
   await saveSyncConfig({ googleClientId: trimmed });
+
+  // Native Android direct OAuth via system browser (works WITHOUT Google Drive app installed!)
+  if (isAndroidApp() && typeof window.AndroidBridge.startGoogleOAuth === 'function') {
+    const res = await callAndroidBridgeAsync('startGoogleOAuth', [
+      trimmed,
+      ANDROID_OAUTH_REDIRECT_URI,
+      DRIVE_SCOPES
+    ]);
+    if (res.cancelled) {
+      throw new Error('Cancelled');
+    }
+    if (!res.ok || !res.accessToken) {
+      throw new Error(res.error || 'Google sign-in did not complete. Please try again.');
+    }
+    googleAccessToken = res.accessToken;
+    googleTokenExpiry = Number(res.expiresAt) || (Date.now() + (Number(res.expiresIn) || 3600) * 1000);
+    return fetchAndSaveGoogleProfile();
+  }
 
   await loadExternalScript(
     'https://accounts.google.com/gsi/client',
@@ -362,30 +438,8 @@ export async function signInGoogle(clientId) {
           }
           googleAccessToken = resp.access_token;
           googleTokenExpiry = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
-
-          try {
-            const userResp = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-              headers: { Authorization: `Bearer ${googleAccessToken}` }
-            });
-            if (userResp.ok) {
-              const info = await userResp.json();
-              const current = await getProfile();
-              await saveProfile({
-                name: current.name || info.name || '',
-                email: info.email || current.email || '',
-                avatarUrl: info.picture || '',
-                authProvider: 'google'
-              });
-              await saveSyncConfig({
-                storageMode: 'google_drive',
-                googleEmail: info.email || ''
-              });
-              resolve({ email: info.email, name: info.name, picture: info.picture });
-              return;
-            }
-          } catch (_) {}
-          await saveSyncConfig({ storageMode: 'google_drive' });
-          resolve({ email: '' });
+          const profileInfo = await fetchAndSaveGoogleProfile();
+          resolve(profileInfo);
         },
         error_callback: (err) => {
           reject(new Error(err?.message || 'Google sign-in popup was cancelled or blocked.'));
@@ -402,20 +456,36 @@ export async function signOutGoogle() {
   return disconnectAllSync();
 }
 
+export async function clearGoogleClientId() {
+  await disconnectAllSync();
+  await saveSyncConfig({ googleClientId: '' });
+}
+
 export async function disconnectAllSync() {
-  if (googleAccessToken && window.google?.accounts?.oauth2) {
-    try {
-      window.google.accounts.oauth2.revoke(googleAccessToken);
-    } catch (_) {}
+  if (googleAccessToken) {
+    if (window.google?.accounts?.oauth2) {
+      try {
+        window.google.accounts.oauth2.revoke(googleAccessToken);
+      } catch (_) {}
+    } else {
+      try {
+        fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(googleAccessToken)}`, {
+          method: 'POST'
+        }).catch(() => {});
+      } catch (_) {}
+    }
   }
   googleAccessToken = null;
   googleTokenExpiry = 0;
   linkedFileHandle = null;
 
-  if (isAndroidApp() && typeof window.AndroidBridge.unlinkSyncFile === 'function') {
-    try {
-      window.AndroidBridge.unlinkSyncFile();
-    } catch (_) {}
+  if (isAndroidApp()) {
+    if (typeof window.AndroidBridge.clearStoredGoogleToken === 'function') {
+      try { window.AndroidBridge.clearStoredGoogleToken(); } catch (_) {}
+    }
+    if (typeof window.AndroidBridge.unlinkSyncFile === 'function') {
+      try { window.AndroidBridge.unlinkSyncFile(); } catch (_) {}
+    }
   }
 
   await saveSyncConfig({
@@ -645,16 +715,15 @@ export async function maybeAutoSync() {
   const cfg = await getSyncConfig();
   if (!cfg.autoSync) return null;
 
+  if (cfg.storageMode === 'google_drive' && isGoogleConnected()) {
+    return syncWithGoogleDrive();
+  }
   if (isAndroidApp()) {
     const status = getAndroidBackupStatus();
     if (status.linked) {
       return syncAndroidLinkedFile();
     }
     return null;
-  }
-
-  if (cfg.storageMode === 'google_drive' && isGoogleConnected()) {
-    return syncWithGoogleDrive();
   }
   if ((cfg.storageMode === 'drive_file' || cfg.storageMode === 'icloud_drive') && linkedFileHandle) {
     return saveBackupFile();
