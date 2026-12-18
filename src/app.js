@@ -195,10 +195,17 @@ function getAndroidMaterialColors() {
 }
 
 // ================= APP VERSION & CHANGELOG =================
-const APP_VERSION = '2.0.2';
+const APP_VERSION = '2.0.3';
 const GITHUB_REPO = 'ashwanikoul/picu-logbook';
 
 const VERSION_HISTORY = [
+  {
+    version: '2.0.3',
+    date: '18 Dec 2026',
+    highlights: [
+      'Updated Android targetSdk to API 36 (Android 16) for full Google Play Console compliance'
+    ]
+  },
   {
     version: '2.0.2',
     date: '18 Dec 2026',

@@ -20,9 +20,9 @@ android {
     defaultConfig {
         applicationId = "com.piculogbook.app"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 15
-        versionName = "2.0.2"
+        targetSdk = 36
+        versionCode = 16
+        versionName = "2.0.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

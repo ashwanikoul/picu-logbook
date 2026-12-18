@@ -114,7 +114,7 @@ export async function buildSyncPayload() {
   ]);
   return {
     format: 'picu-logbook-v1',
-    appVersion: '2.0.2',
+    appVersion: '2.0.3',
     exportedAt: new Date().toISOString(),
     profile: {
       name: profile.name,
