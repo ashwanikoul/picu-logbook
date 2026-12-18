@@ -4,34 +4,63 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Privacy Policy — PICU Logbook</title>
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 740px; margin: 32px auto; padding: 0 20px 48px; color: #0f172a; line-height: 1.6; }
-    h1 { color: #0f766e; margin-bottom: 4px; }
-    h2 { margin-top: 24px; font-size: 18px; color: #0f172a; }
-    .meta { color: #64748b; font-size: 14px; margin-bottom: 24px; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 760px; margin: 32px auto; padding: 0 20px 56px; color: #0f172a; line-height: 1.65; }
+    .top-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; margin-bottom: 24px; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #0f172a; font-weight: 800; font-size: 16px; }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    .links { display: flex; gap: 16px; font-size: 14px; font-weight: 600; }
+    h1 { color: #0f766e; margin: 0 0 6px; font-size: 26px; }
+    h2 { margin-top: 26px; font-size: 18px; color: #0f172a; }
+    .meta { color: #64748b; font-size: 14px; margin: 0 0 24px; }
     a { color: #0f766e; }
+    code { background: #f1f5f9; padding: 2px 6px; border-radius: 5px; font-size: 13px; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 6px; }
   </style>
 </head>
 <body>
+  <nav class="top-nav" aria-label="Site Navigation">
+    <a class="brand" href="https://ashwanikoul.github.io/picu-logbook/home.html">
+      <img src="./icons/icon-192.png" alt="PICU Logbook icon" />
+      <span>PICU Logbook</span>
+    </a>
+    <div class="links">
+      <a href="https://ashwanikoul.github.io/picu-logbook/home.html">App Homepage</a>
+      <a href="https://ashwanikoul.github.io/picu-logbook/">Open Web App</a>
+    </div>
+  </nav>
+
   <h1>PICU Logbook — Privacy Policy &amp; Clinical Disclaimer</h1>
-  <p class="meta">Last updated: December 17, 2026 · App Package: <code>com.piculogbook.app</code></p>
+  <p class="meta">Last updated: December 18, 2026 · App Package: <code>com.piculogbook.app</code> · Homepage: <a href="https://ashwanikoul.github.io/picu-logbook/home.html">ashwanikoul.github.io/picu-logbook/home.html</a></p>
 
   <h2>1. Educational Training Portfolio Only (Not a Medical Device)</h2>
-  <p>PICU Logbook is a personal clinical training and Continuing Professional Development (CPD) logbook for pediatric intensive care clinicians. It is <strong>not</strong> a medical device, does not provide clinical decision support, diagnosis, or treatment recommendations, and must never replace official Electronic Health Records (EHR).</p>
+  <p>PICU Logbook is a personal clinical training and Continuing Professional Development (CPD) logbook developed for Paediatric Intensive Care Unit (PICU) trainees and doctors. It is <strong>not</strong> a medical device, does not provide clinical decision support, diagnosis, or treatment recommendations, and must never replace official Electronic Health Records (EHR).</p>
 
   <h2>2. Zero Patient-Identifiable Information &amp; UK GDPR Compliance</h2>
-  <p>Users must never enter patient names, dates of birth, NHS/MRN/hospital numbers, addresses, identifiable photographs, or third-party staff/colleague names. Only anonymized clinical training metrics (such as age group, weight, procedure type, and personal reflections) should be recorded.</p>
+  <p>Users must never enter patient names, dates of birth, NHS/MRN/hospital numbers, addresses, identifiable photographs, or third-party staff/colleague names. Only anonymized clinical training metrics (such as age group, weight, procedure type, supervision level, and personal learning reflections) should be recorded.</p>
 
   <h2>3. Data Collection &amp; Local-First Storage</h2>
-  <p>PICU Logbook stores all entries exclusively on your device using local IndexedDB storage. The app contains <strong>zero</strong> third-party analytics SDKs, <strong>zero</strong> advertising trackers, and transmits <strong>zero</strong> user data to any developer-operated server.</p>
+  <p>PICU Logbook stores all logbook entries and settings exclusively on your device using local IndexedDB storage. The app operates with <strong>zero developer-operated backend servers</strong>, contains <strong>zero</strong> third-party analytics SDKs, <strong>zero</strong> advertising trackers, and never transmits or sells user data.</p>
 
-  <h2>4. Optional Google Drive Backup &amp; Sync</h2>
-  <p>If you choose to back up or sync your logbook with your personal Google Drive, files are transferred directly between your device and your own Google Drive account using either Android's native Storage Access Framework or Google's restricted <code>drive.file</code> OAuth scope (which accesses only the single logbook sync file created by the app).</p>
+  <h2>4. Optional Google Account &amp; Google Drive Sync (Google API Limited Use)</h2>
+  <p>Signing in with Google is completely optional; the app works 100% offline in Local Only mode. If you choose to enable Google Account backup &amp; auto-sync, PICU Logbook requests only the minimum required Google OAuth scopes:</p>
+  <ul>
+    <li><code>https://www.googleapis.com/auth/drive.file</code> — Used exclusively to create, read, and update a single user-owned backup file (<code>PICU-Logbook-Sync.json</code>) in your personal Google Drive. The app cannot view, access, modify, or delete any other files in your Google Drive.</li>
+    <li><code>https://www.googleapis.com/auth/userinfo.email</code> and <code>https://www.googleapis.com/auth/userinfo.profile</code> — Used solely to display your signed-in Google account email and name inside the app's Backup &amp; Storage panel and optional ARCP PDF header.</li>
+  </ul>
+  <p>All backup traffic travels directly over HTTPS between your device and Google's APIs. PICU Logbook's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener noreferrer" target="_blank">Google API Services User Data Policy</a>, including the Limited Use requirements. Google user data is never shared with third parties, never used for advertising, and never used to train generalized AI/ML models.</p>
 
-  <h2>5. Data Deletion</h2>
-  <p>You retain full control of your data. You can export, disconnect Google Drive, or permanently erase all local entries at any time inside the app under <strong>Sync → Privacy &amp; Data Management → Erase All Local Data</strong>, or by uninstalling the app.</p>
+  <h2>5. Data Retention &amp; Deletion</h2>
+  <p>You retain full ownership and control of your data at all times:</p>
+  <ul>
+    <li>Switch back to <strong>Local Only</strong> and revoke Google Drive access anytime in <strong>Settings → Backup &amp; Storage → Save Locally Only</strong> (or from your <a href="https://myaccount.google.com/permissions" rel="noopener noreferrer" target="_blank">Google Account permissions page</a>).</li>
+    <li>Permanently erase all local entries anytime in <strong>Settings → Privacy &amp; Data Management → Erase All Local Data</strong>, or by uninstalling the app.</li>
+    <li>Delete your cloud backup file anytime by deleting <code>PICU-Logbook-Sync.json</code> from your own Google Drive.</li>
+  </ul>
 
-  <h2>6. Contact</h2>
-  <p>For privacy inquiries or support, open an issue on the project repository at <a href="https://github.com/ashwanikoul/picu-logbook">github.com/ashwanikoul/picu-logbook</a>.</p>
+  <h2>6. Contact &amp; Support</h2>
+  <p>For privacy inquiries, data questions, or support, please visit the project repository at <a href="https://github.com/ashwanikoul/picu-logbook">github.com/ashwanikoul/picu-logbook</a> or open an issue at <a href="https://github.com/ashwanikoul/picu-logbook/issues">github.com/ashwanikoul/picu-logbook/issues</a>.</p>
 </body>
 </html>

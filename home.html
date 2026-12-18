@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PICU Logbook — Clinical Training &amp; ARCP Portfolio for PICU Doctors</title>
+  <meta name="description" content="PICU Logbook is an offline-first clinical training and ARCP portfolio app developed for Paediatric Intensive Care Unit trainees and doctors, with optional private Google Drive backup." />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png" />
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --primary-soft: #e6f4f1;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--primary); }
+    .topbar {
+      background: linear-gradient(180deg, #134e4a 0%, #0f766e 100%);
+      color: #ffffff;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.12);
+    }
+    .topbar-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: #ffffff;
+    }
+    .brand img {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: block;
+    }
+    .brand-name {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    .brand-tag {
+      font-size: 12px;
+      opacity: 0.88;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .nav-links a {
+      color: #ffffff;
+      text-decoration: none;
+      opacity: 0.92;
+    }
+    .nav-links a:hover { opacity: 1; text-decoration: underline; }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 36px 32px;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 28px;
+      align-items: center;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
+      margin-bottom: 28px;
+    }
+    .hero-icon {
+      width: 104px;
+      height: 104px;
+      border-radius: 24px;
+      box-shadow: 0 10px 24px rgba(15, 118, 110, 0.22);
+    }
+    .badge {
+      display: inline-block;
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: 32px;
+      line-height: 1.18;
+      letter-spacing: -0.025em;
+    }
+    .hero p {
+      margin: 0 0 20px;
+      font-size: 16px;
+      color: var(--text-secondary);
+      max-width: 660px;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-size: 14.5px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-secondary {
+      background: #f1f5f9;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      margin-bottom: 22px;
+    }
+    .section h2 {
+      margin: 0 0 10px;
+      font-size: 21px;
+      color: var(--text);
+      letter-spacing: -0.015em;
+    }
+    .section > p.lead {
+      margin: 0 0 18px;
+      color: var(--text-secondary);
+      font-size: 15px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      color: var(--primary-dark);
+    }
+    .card p, .card li {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+    .card ul {
+      margin: 8px 0 0;
+      padding-left: 18px;
+    }
+    .card li { margin-bottom: 4px; }
+    .scope-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0 18px;
+      font-size: 14px;
+    }
+    .scope-table th, .scope-table td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .scope-table th {
+      background: #f1f5f9;
+      font-weight: 700;
+      color: var(--text);
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: #0f172a;
+      word-break: break-all;
+    }
+    .notice {
+      background: var(--primary-soft);
+      border: 1px solid #99f6e4;
+      border-radius: 12px;
+      padding: 16px 18px;
+      font-size: 14px;
+      color: #134e4a;
+    }
+    .notice strong { color: #0f172a; }
+    .disclaimer {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 12px;
+      padding: 16px 18px;
+      font-size: 14px;
+      color: #78350f;
+    }
+    footer {
+      margin-top: 32px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+    footer a {
+      color: var(--primary-dark);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    footer a:hover { text-decoration: underline; }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    @media (max-width: 680px) {
+      .hero {
+        grid-template-columns: 1fr;
+        padding: 24px 20px;
+        text-align: left;
+      }
+      .hero-icon { width: 76px; height: 76px; border-radius: 18px; }
+      .hero h1 { font-size: 25px; }
+      .section { padding: 20px; }
+      .scope-table, .scope-table thead, .scope-table tbody, .scope-table th, .scope-table td, .scope-table tr {
+        display: block;
+      }
+      .scope-table thead { display: none; }
+      .scope-table tr {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        margin-bottom: 12px;
+        padding: 10px 12px;
+        background: #f8fafc;
+      }
+      .scope-table td { border: none; padding: 4px 0; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./home.html">
+        <img src="./icons/icon-192.png" alt="PICU Logbook app icon" />
+        <div>
+          <div class="brand-name">PICU Logbook</div>
+          <div class="brand-tag">Developed for PICU trainees and doctors</div>
+        </div>
+      </a>
+      <nav class="nav-links" aria-label="Homepage Navigation">
+        <a href="#features">Features</a>
+        <a href="#data-transparency">Google Data Use</a>
+        <a href="https://ashwanikoul.github.io/picu-logbook/privacy.html">Privacy Policy</a>
+        <a href="https://ashwanikoul.github.io/picu-logbook/">Open Web App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <img class="hero-icon" src="./icons/icon-512.png" alt="PICU Logbook Logo" />
+      <div>
+        <span class="badge">Android App (com.piculogbook.app) &amp; Offline-First Web PWA</span>
+        <h1>PICU Logbook</h1>
+        <p>
+          An offline-first clinical training and Continuing Professional Development (CPD) logbook built specifically for Paediatric Intensive Care Unit (PICU) trainees, grid registrars, fellows, consultants, and retrieval practitioners. Document daily procedures, clinical cases, inter-hospital transports, and academic learning in seconds — with zero third-party servers and optional private backup to your own Google Drive.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://ashwanikoul.github.io/picu-logbook/">Launch Web App (No Login Required)</a>
+          <a class="btn btn-secondary" href="https://github.com/ashwanikoul/picu-logbook/releases/latest">Download Android Release</a>
+          <a class="btn btn-secondary" href="https://ashwanikoul.github.io/picu-logbook/privacy.html">Privacy Policy</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <h2>App Functionality</h2>
+      <p class="lead">
+        PICU Logbook works completely offline on Android phones and mobile browsers, helping clinicians maintain an accurate, anonymized training portfolio across busy day and night shifts.
+      </p>
+      <div class="grid-3">
+        <div class="card">
+          <h3>7 PICU Procedure Logbooks</h3>
+          <ul>
+            <li>Airway / Intubation (blade, grade, ETT size/fixation, attempts, first-pass metrics)</li>
+            <li>Vascular Access (CVC / Vascath)</li>
+            <li>Arterial Line</li>
+            <li>Point-of-Care Ultrasound (POCUS)</li>
+            <li>Chest Drain</li>
+            <li>Lumbar Puncture (LP)</li>
+            <li>Other PICU Procedures</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Cases &amp; PCCS Transports</h3>
+          <ul>
+            <li>Structured PICU Case Reviews with organ system tagging and clinical learning points</li>
+            <li>UK GDPR-compliant PCCS Transport Passport fields (referral type, PCC level, respiratory &amp; cardiovascular support, retrieval procedures, stabilisation decisions, outcomes)</li>
+            <li>Strict zero-PHI design — no patient identifiers and no colleague/staff name fields</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Learning, ARCP Portfolio &amp; Exports</h3>
+          <ul>
+            <li>Academics &amp; Teaching (with CPD minutes), Reflections, Research / QI / Audit, and Communication logs</li>
+            <li>ARCP competency breakdowns by supervision level (Independent, Distant, Direct, Taken Over)</li>
+            <li>Printable ARCP Portfolio PDF report, spreadsheet-ready CSV exports, and portable JSON backups</li>
+            <li>Auto 8 AM / 8 PM Day &amp; Night shift mode, Light/Dark themes, and Android Material You color sync</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="data-transparency">
+      <h2>How PICU Logbook Uses Your Data (Google OAuth Transparency)</h2>
+      <p class="lead">
+        PICU Logbook is designed <strong>local-first</strong>. You can use 100% of the app without ever signing in or connecting an account. Signing in with Google is strictly optional and is used solely so you can back up and sync your own logbook file to your personal Google Drive.
+      </p>
+
+      <table class="scope-table">
+        <thead>
+          <tr>
+            <th>Google Permission / Scope</th>
+            <th>Purpose in PICU Logbook</th>
+            <th>What the App Can &amp; Cannot Access</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>https://www.googleapis.com/auth/drive.file</code></td>
+            <td>Creates, reads, and updates your single private backup file (<code>PICU-Logbook-Sync.json</code>) in your own Google Drive so your logbook stays backed up and synced across your devices.</td>
+            <td><strong>Only</strong> the single file created by PICU Logbook. The app <strong>cannot</strong> see, list, read, edit, or delete any other files or folders in your Google Drive.</td>
+          </tr>
+          <tr>
+            <td><code>https://www.googleapis.com/auth/userinfo.email</code><br /><code>https://www.googleapis.com/auth/userinfo.profile</code></td>
+            <td>Displays your connected Google account email and name in the Backup &amp; Storage screen and optional ARCP PDF header so you know which account is backing up your logbook.</td>
+            <td>Stored strictly locally on your device. Never transmitted to any developer server or shared with third parties.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="notice">
+        <strong>Google API Services User Data Policy (Limited Use):</strong>
+        PICU Logbook's use and transfer of information received from Google APIs strictly adheres to the
+        <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener noreferrer" target="_blank">Google API Services User Data Policy</a>,
+        including the Limited Use requirements. PICU Logbook operates with <strong>zero backend servers</strong> — your logbook syncs directly from your device to your own Google Drive. We never sell user data, never display ads, never run third-party analytics, and never use Google user data to train AI or machine-learning models. You can disconnect your Google account, switch to Local Only mode, or permanently erase all local data at any time inside <strong>Settings → Backup &amp; Storage</strong>.
+      </div>
+    </section>
+
+    <section class="section" id="privacy-disclaimer">
+      <h2>Clinical Disclaimer &amp; Privacy</h2>
+      <div class="disclaimer">
+        <strong>Educational Training Portfolio Only (Not a Medical Device):</strong> PICU Logbook is a personal clinical education and CPD portfolio tool for healthcare professionals. It does not provide clinical decision support, diagnosis, or treatment recommendations and must never replace official Electronic Health Records (EHR). Users must never enter patient-identifiable information (no patient names, dates of birth, NHS/MRN numbers, addresses, or identifiable photos).
+      </div>
+      <p style="margin: 16px 0 0; font-size: 14.5px; color: var(--text-secondary);">
+        Read our full <a href="https://ashwanikoul.github.io/picu-logbook/privacy.html"><strong>Privacy Policy &amp; Data Rights</strong></a>.
+      </p>
+    </section>
+
+    <footer>
+      <div>
+        <strong>PICU Logbook</strong> (<code>com.piculogbook.app</code>) · Open-source clinical training logbook for PICU doctors &amp; trainees.
+      </div>
+      <div class="footer-links">
+        <a href="https://ashwanikoul.github.io/picu-logbook/privacy.html">Privacy Policy</a>
+        <a href="https://ashwanikoul.github.io/picu-logbook/">Web App</a>
+        <a href="https://github.com/ashwanikoul/picu-logbook">GitHub Repository</a>
+        <a href="https://github.com/ashwanikoul/picu-logbook/issues">Support &amp; Contact</a>
+      </div>
+    </footer>
+  </main>
+</body>
+</html>
