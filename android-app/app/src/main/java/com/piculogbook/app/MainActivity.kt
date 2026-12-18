@@ -35,6 +35,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
+import com.google.android.gms.auth.GoogleAuthUtil
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.AccountPicker
@@ -424,7 +425,7 @@ class MainActivity : AppCompatActivity() {
 
         webView = WebView(this).apply {
             overScrollMode = View.OVER_SCROLL_NEVER
-            setBackgroundColor(Color.TRANSPARENT)
+            setBackgroundColor(Color.parseColor("#F1F5F9"))
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -607,6 +608,9 @@ class MainActivity : AppCompatActivity() {
                 try {
                     val parsed = Color.parseColor(hexColor)
                     rootView.setBackgroundColor(parsed)
+                    webView.setBackgroundColor(
+                        if (isDarkSurface) Color.parseColor("#0B1120") else Color.parseColor("#F1F5F9")
+                    )
                     enableEdgeToEdge(
                         statusBarStyle = SystemBarStyle.dark(parsed),
                         navigationBarStyle = if (isDarkSurface) {
@@ -686,8 +690,56 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun clearAndRefreshGoogleToken(
+            requestId: String,
+            staleToken: String,
+            savedEmail: String,
+            interactive: Boolean
+        ) {
+            runOnUiThread {
+                val targetEmail = savedEmail.trim().ifBlank {
+                    authPrefs.getString(KEY_GOOGLE_EMAIL, "") ?: ""
+                }
+                val tokenToClear = staleToken.trim().ifBlank {
+                    authPrefs.getString(KEY_ACCESS_TOKEN, "") ?: ""
+                }
+                authPrefs.edit()
+                    .remove(KEY_ACCESS_TOKEN)
+                    .remove(KEY_TOKEN_EXPIRY)
+                    .apply()
+
+                Log.i(TAG, "clearAndRefreshGoogleToken req=$requestId hasTokenToClear=${tokenToClear.isNotBlank()} interactive=$interactive")
+
+                if (tokenToClear.isNotBlank()) {
+                    Thread {
+                        try {
+                            GoogleAuthUtil.clearToken(this@MainActivity, tokenToClear)
+                            Log.i(TAG, "GoogleAuthUtil.clearToken succeeded")
+                        } catch (e: Exception) {
+                            Log.w(TAG, "GoogleAuthUtil.clearToken threw: ${e.message}")
+                        }
+                        runOnUiThread {
+                            requestDriveAuthorization(requestId, targetEmail.ifBlank { null }, interactive)
+                        }
+                    }.start()
+                    return@runOnUiThread
+                }
+                requestDriveAuthorization(requestId, targetEmail.ifBlank { null }, interactive)
+            }
+        }
+
+        @JavascriptInterface
         fun disconnectNativeGoogle(): String {
+            val existingToken = authPrefs.getString(KEY_ACCESS_TOKEN, "") ?: ""
             authPrefs.edit().clear().apply()
+            if (existingToken.isNotBlank()) {
+                Thread {
+                    try {
+                        GoogleAuthUtil.clearToken(this@MainActivity, existingToken)
+                    } catch (_: Exception) {
+                    }
+                }.start()
+            }
             return JSONObject().apply { put("ok", true) }.toString()
         }
 

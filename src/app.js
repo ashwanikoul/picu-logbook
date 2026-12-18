@@ -195,10 +195,19 @@ function getAndroidMaterialColors() {
 }
 
 // ================= APP VERSION & CHANGELOG =================
-const APP_VERSION = '2.0.1';
+const APP_VERSION = '2.0.2';
 const GITHUB_REPO = 'ashwanikoul/picu-logbook';
 
 const VERSION_HISTORY = [
+  {
+    version: '2.0.2',
+    date: '18 Dec 2026',
+    highlights: [
+      'Fixed Android Google Drive HTTP 401 loop by clearing expired Play Services cached tokens via AuthorizationClient.clearToken() before refreshing',
+      'Ensures Google Drive Auto-Sync mode only activates after the initial cloud backup succeeds, with visible error reporting & one-tap retry',
+      'Fixed Log Transports form auto-scrolling past top fields on open and tightened top-bar sync pill spacing'
+    ]
+  },
   {
     version: '2.0.1',
     date: '18 Dec 2026',
@@ -338,7 +347,8 @@ const state = {
   portfolioRange: 'all', // 'all' | '30d' | '90d' | '365d'
   // Active modal
   modal: null, // null | { type: 'picker' } | { type: 'form', categoryId, entry?, draft } | { type: 'detail', entry }
-  androidAuthSetupInfo: null // populated only if Google Play Services returns DEVELOPER_ERROR (code 10)
+  androidAuthSetupInfo: null, // populated only if Google Play Services returns DEVELOPER_ERROR (code 10)
+  lastSyncError: null // surfaces background auto-sync errors visibly until next successful backup
 };
 
 // ================= HELPERS =================
@@ -521,19 +531,22 @@ async function reloadAll() {
 
 function getSyncPillInfo() {
   const cfg = state.syncConfig || {};
-  if (state.syncing) return { label: 'Syncing...', dotClass: 'dirty', mode: 'syncing' };
+  if (state.syncing) return { label: 'Syncing', dotClass: 'dirty', mode: 'syncing' };
 
   if (cfg.storageMode === 'google_drive') {
+    if (state.lastSyncError) {
+      return { label: 'Sync Error', dotClass: 'dirty', mode: 'google_drive' };
+    }
     if (hasNativeAndroidGoogleAuth()) {
       return {
-        label: cfg.dirty ? 'Drive · Pending' : 'Google Drive',
+        label: cfg.dirty ? 'Pending' : 'Google Drive',
         dotClass: cfg.dirty ? 'dirty' : '',
         mode: 'google_drive'
       };
     }
     const active = isGoogleConnected();
     return {
-      label: active ? (cfg.dirty ? 'Drive · Pending' : 'Google Drive') : 'Drive · Reconnect',
+      label: active ? (cfg.dirty ? 'Pending' : 'Google Drive') : 'Reconnect',
       dotClass: active && !cfg.dirty ? '' : 'dirty',
       mode: 'google_drive'
     };
@@ -1253,6 +1266,16 @@ function renderAccount() {
                 Save Locally Only
               </button>
             </div>
+            ${state.lastSyncError ? `
+              <div class="info-banner warning" style="margin-top:10px;flex-direction:column;align-items:stretch;gap:6px">
+                <div style="font-size:12.5px;line-height:1.45">
+                  <strong>Last sync issue:</strong> ${esc(state.lastSyncError)}
+                </div>
+                <div class="row-wrap">
+                  <button class="btn btn-primary btn-sm" data-action="android-google-sync">Retry Backup Now</button>
+                </div>
+              </div>
+            ` : ''}
           ` : `
             <p class="sync-desc">
               Tap once to choose the Google Account already signed in on your phone and grant Drive backup permission. All changes sync automatically—no configuration or Google Drive app needed.
@@ -1696,6 +1719,11 @@ function renderModal() {
             <div class="sync-card" style="margin-bottom:12px">
               <div style="font-size:13.5px;font-weight:700;margin-bottom:3px">${googleActive ? 'Google Account Backup (Auto-Sync)' : 'Saving Locally Only'}</div>
               <div style="font-size:12.5px;color:var(--text-secondary);line-height:1.45">${esc(modeSubtitle)}</div>
+              ${state.lastSyncError ? `
+                <div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(217,119,6,0.12);color:var(--warning);font-size:12px;line-height:1.4">
+                  <strong>Sync issue:</strong> ${esc(state.lastSyncError)}
+                </div>
+              ` : ''}
             </div>
 
             <div class="action-list">
@@ -2035,8 +2063,14 @@ function openFormForCategory(categoryId, existingEntry = null, duplicate = false
   };
   renderModal();
   setTimeout(() => {
-    const firstInput = document.querySelector('#entry-form input[data-field="title"]');
-    if (firstInput && !existingEntry) firstInput.focus();
+    const body = document.querySelector('#modal-root .modal-body');
+    if (body) body.scrollTop = 0;
+    // Only auto-focus title on non-touch desktop when title is the very first field (avoids jumping down Transport form)
+    const isTitleFirst = cat.fields?.[0]?.key === 'title';
+    if (!existingEntry && !isAndroidApp() && isTitleFirst) {
+      const firstInput = document.querySelector('#entry-form input[data-field="title"]');
+      if (firstInput) firstInput.focus();
+    }
   }, 60);
 }
 
@@ -2095,15 +2129,21 @@ async function triggerBackgroundAutoSync({ silent = true } = {}) {
     const syncRes = await maybeAutoSync();
     if (syncRes) {
       state.androidAuthSetupInfo = null;
+      state.lastSyncError = null;
       await reloadAll();
       if (!silent) showToast('Backed up to Google Drive', 'success');
     }
     return syncRes;
   } catch (err) {
+    if (err.message !== 'Cancelled') {
+      state.lastSyncError = err.message || 'Auto-sync failed';
+    }
     if (err.developerSetupRequired) {
       state.androidAuthSetupInfo = {
         packageName: err.packageName || 'com.piculogbook.app',
-        sha1: err.sha1 || ''
+        sha1: err.sha1 || '',
+        statusCode: err.statusCode || 10,
+        rawError: err.rawError || err.message || ''
       };
     }
     console.warn('Auto-sync skipped:', err.message);
@@ -2450,6 +2490,7 @@ document.addEventListener('click', async (e) => {
         syncWithGoogleDrive({ interactive: true, pickAccount: false })
       );
       state.androidAuthSetupInfo = null;
+      state.lastSyncError = null;
       showToast(`Google Drive backup active (+${res.added} restored, synced)`, 'success');
     } catch (err) {
       if (err.developerSetupRequired) {
@@ -2463,6 +2504,8 @@ document.addEventListener('click', async (e) => {
         render();
         showToast('Google Cloud Android registration needed (see Backup & Storage)', 'error');
       } else if (err.message !== 'Cancelled') {
+        state.lastSyncError = err.message;
+        render();
         showToast(err.message, 'error');
       }
     }
@@ -2473,6 +2516,7 @@ document.addEventListener('click', async (e) => {
         syncWithGoogleDrive({ interactive: true, pickAccount: true })
       );
       state.androidAuthSetupInfo = null;
+      state.lastSyncError = null;
       showToast(`Switched Google Account & synced (+${res.added} restored)`, 'success');
     } catch (err) {
       if (err.developerSetupRequired) {
@@ -2486,6 +2530,8 @@ document.addEventListener('click', async (e) => {
         render();
         showToast('Google Cloud Android registration needed (see Backup & Storage)', 'error');
       } else if (err.message !== 'Cancelled') {
+        state.lastSyncError = err.message;
+        render();
         showToast(err.message, 'error');
       }
     }
@@ -2496,6 +2542,7 @@ document.addEventListener('click', async (e) => {
         syncWithGoogleDrive({ interactive: true, pickAccount: false })
       );
       state.androidAuthSetupInfo = null;
+      state.lastSyncError = null;
       showToast(`Backed up to Google Drive (+${res.added} new, ${res.updated} updated)`, 'success');
     } catch (err) {
       if (err.developerSetupRequired) {
@@ -2509,12 +2556,15 @@ document.addEventListener('click', async (e) => {
         render();
         showToast('Google Cloud Android registration needed (see Backup & Storage)', 'error');
       } else if (err.message !== 'Cancelled') {
+        state.lastSyncError = err.message;
+        render();
         showToast(err.message, 'error');
       }
     }
   } else if (action === 'disconnect-sync') {
     state.modal = null;
     state.androidAuthSetupInfo = null;
+    state.lastSyncError = null;
     await disconnectAllSync();
     await reloadAll();
     showToast('Switched to Local Only storage', 'success');

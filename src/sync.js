@@ -114,7 +114,7 @@ export async function buildSyncPayload() {
   ]);
   return {
     format: 'picu-logbook-v1',
-    appVersion: '2.0.1',
+    appVersion: '2.0.2',
     exportedAt: new Date().toISOString(),
     profile: {
       name: profile.name,
@@ -218,39 +218,21 @@ async function fetchAndSaveGoogleProfile(fallbackEmail = '') {
       await saveProfile({
         name: current.name || info.name || '',
         email: email || current.email || '',
-        avatarUrl: info.picture || '',
-        authProvider: 'google'
+        avatarUrl: info.picture || ''
       });
-      await saveSyncConfig({
-        storageMode: 'google_drive',
-        autoSync: true,
-        googleEmail: email
-      });
+      if (email) {
+        await saveSyncConfig({ googleEmail: email });
+      }
       return { email, name: info.name || '', picture: info.picture || '' };
     }
   } catch (_) {}
-  await saveSyncConfig({
-    storageMode: 'google_drive',
-    autoSync: true,
-    ...(fallbackEmail ? { googleEmail: fallbackEmail } : {})
-  });
+  if (fallbackEmail) {
+    await saveSyncConfig({ googleEmail: fallbackEmail });
+  }
   return { email: fallbackEmail };
 }
 
-/**
- * WhatsApp-style native Android Google Account Authorization (zero Client ID config!)
- */
-export async function connectAndroidGoogleAccount({ pickAccount = false, interactive = true } = {}) {
-  const cfg = await getSyncConfig();
-  const nativeInfo = getNativeAndroidGoogleInfo();
-  const savedEmail = cfg.googleEmail || nativeInfo.email || '';
-
-  const res = await callAndroidBridgeAsync('authorizeGoogleAccount', [
-    savedEmail,
-    Boolean(pickAccount),
-    Boolean(interactive)
-  ]);
-
+function handleNativeAuthResponse(res, nativeInfo, savedEmail) {
   if (res.cancelled) {
     throw new Error('Cancelled');
   }
@@ -273,7 +255,45 @@ export async function connectAndroidGoogleAccount({ pickAccount = false, interac
 
   googleAccessToken = res.accessToken;
   googleTokenExpiry = Number(res.expiresAt) || (Date.now() + 55 * 60 * 1000);
-  return fetchAndSaveGoogleProfile(res.email || savedEmail);
+  return res.email || savedEmail;
+}
+
+/**
+ * WhatsApp-style native Android Google Account Authorization (zero Client ID config!)
+ */
+export async function connectAndroidGoogleAccount({ pickAccount = false, interactive = true } = {}) {
+  const cfg = await getSyncConfig();
+  const nativeInfo = getNativeAndroidGoogleInfo();
+  const savedEmail = cfg.googleEmail || nativeInfo.email || '';
+
+  const res = await callAndroidBridgeAsync('authorizeGoogleAccount', [
+    savedEmail,
+    Boolean(pickAccount),
+    Boolean(interactive)
+  ]);
+
+  const resolvedEmail = handleNativeAuthResponse(res, nativeInfo, savedEmail);
+  return fetchAndSaveGoogleProfile(resolvedEmail);
+}
+
+/**
+ * Invalidate stale cached Play Services token via AuthorizationClient.clearToken() and fetch a fresh one.
+ */
+export async function refreshAndroidGoogleToken({ staleToken = '', interactive = true } = {}) {
+  const cfg = await getSyncConfig();
+  const nativeInfo = getNativeAndroidGoogleInfo();
+  const savedEmail = cfg.googleEmail || nativeInfo.email || '';
+
+  if (typeof window.AndroidBridge?.clearAndRefreshGoogleToken === 'function') {
+    const res = await callAndroidBridgeAsync('clearAndRefreshGoogleToken', [
+      staleToken || '',
+      savedEmail,
+      Boolean(interactive)
+    ]);
+    const resolvedEmail = handleNativeAuthResponse(res, nativeInfo, savedEmail);
+    return fetchAndSaveGoogleProfile(resolvedEmail);
+  }
+  return connectAndroidGoogleAccount({ pickAccount: false, interactive });
 }
 
 export async function signInGoogle(clientId) {
@@ -382,14 +402,18 @@ async function driveFetch(url, options = {}, { interactive = true, retried = fal
   });
 
   if (resp.status === 401 && !retried && hasNativeAndroidGoogleAuth()) {
+    const staleToken = googleAccessToken || '';
     googleAccessToken = null;
     googleTokenExpiry = 0;
-    await connectAndroidGoogleAccount({ pickAccount: false, interactive });
+    await refreshAndroidGoogleToken({ staleToken, interactive });
     return driveFetch(url, options, { interactive, retried: true });
   }
 
   if (!resp.ok) {
     const errText = await resp.text();
+    if (resp.status === 401) {
+      throw new Error('Google Drive session expired. Tap "Change Account" or "Back Up Now" to refresh sign-in.');
+    }
     throw new Error(`Google Drive error (${resp.status}): ${errText.slice(0, 140)}`);
   }
   return resp;
@@ -483,6 +507,7 @@ export async function syncWithGoogleDrive({ interactive = true, pickAccount = fa
   const uploaded = await uploadDriveSyncFile(file?.id || null, finalPayload, opts);
 
   const syncedAt = new Date().toISOString();
+  await saveProfile({ authProvider: 'google' });
   await saveSyncConfig({
     storageMode: 'google_drive',
     autoSync: true,
