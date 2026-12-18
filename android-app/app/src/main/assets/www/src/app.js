@@ -32,13 +32,10 @@ import {
   importAndMergeFromFile,
   maybeAutoSync,
   isAndroidApp,
-  getAndroidBackupStatus,
-  sendBackupToGoogleDriveApp,
-  linkAndroidSyncFile,
-  syncAndroidLinkedFile,
+  hasNativeAndroidGoogleAuth,
+  getNativeAndroidGoogleInfo,
   disconnectAllSync,
   clearGoogleClientId,
-  ANDROID_OAUTH_REDIRECT_URI,
   WEB_OAUTH_ORIGIN
 } from './sync.js';
 import {
@@ -198,10 +195,19 @@ function getAndroidMaterialColors() {
 }
 
 // ================= APP VERSION & CHANGELOG =================
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '2.0.0';
 const GITHUB_REPO = 'ashwanikoul/picu-logbook';
 
 const VERSION_HISTORY = [
+  {
+    version: '2.0.0',
+    date: '18 Dec 2026',
+    highlights: [
+      'WhatsApp-style 1-click Google Account backup on Android using native Google Play Services (zero configuration, no Google Drive app required)',
+      'Automatic background Google Drive sync on every add, edit, delete, profile change, and when returning online',
+      'Simple 2-mode storage switcher (Google Account Backup vs Save Locally Only) from both the main top bar and Settings'
+    ]
+  },
   {
     version: '1.9.0',
     date: '17 Dec 2026',
@@ -323,7 +329,8 @@ const state = {
   // Portfolio range
   portfolioRange: 'all', // 'all' | '30d' | '90d' | '365d'
   // Active modal
-  modal: null // null | { type: 'picker' } | { type: 'form', categoryId, entry?, draft } | { type: 'detail', entry }
+  modal: null, // null | { type: 'picker' } | { type: 'form', categoryId, entry?, draft } | { type: 'detail', entry }
+  androidAuthSetupInfo: null // populated only if Google Play Services returns DEVELOPER_ERROR (code 10)
 };
 
 // ================= HELPERS =================
@@ -508,8 +515,14 @@ function getSyncPillInfo() {
   const cfg = state.syncConfig || {};
   if (state.syncing) return { label: 'Syncing...', dotClass: 'dirty', mode: 'syncing' };
 
-  // Direct Google Drive Cloud API sync (works on BOTH Android without Drive app and Web!)
   if (cfg.storageMode === 'google_drive') {
+    if (hasNativeAndroidGoogleAuth()) {
+      return {
+        label: cfg.dirty ? 'Drive · Pending' : 'Google Drive',
+        dotClass: cfg.dirty ? 'dirty' : '',
+        mode: 'google_drive'
+      };
+    }
     const active = isGoogleConnected();
     return {
       label: active ? (cfg.dirty ? 'Drive · Pending' : 'Google Drive') : 'Drive · Reconnect',
@@ -518,54 +531,15 @@ function getSyncPillInfo() {
     };
   }
 
-  if (isAndroidApp()) {
-    const androidStatus = getAndroidBackupStatus();
-    if (androidStatus.linked) {
-      const isDrive = androidStatus.provider === 'google_drive';
-      return {
-        label: cfg.dirty ? (isDrive ? 'Drive · Pending' : 'Backup · Pending') : (isDrive ? 'Google Drive' : 'Device Backup'),
-        dotClass: cfg.dirty ? 'dirty' : '',
-        mode: isDrive ? 'android_drive_linked' : 'android_file_linked'
-      };
-    }
-    if (cfg.storageMode === 'android_drive' && cfg.androidLastSyncAt) {
-      return {
-        label: cfg.dirty ? 'Drive · Pending' : 'Google Drive',
-        dotClass: cfg.dirty ? 'dirty' : '',
-        mode: 'android_drive_manual'
-      };
-    }
-    if ((cfg.storageMode === 'android_file' && cfg.androidLastSyncAt) || (cfg.storageMode === 'icloud_drive' && cfg.icloudLastSyncAt)) {
-      return {
-        label: cfg.dirty ? 'Backup · Pending' : 'Device Backup',
-        dotClass: cfg.dirty ? 'dirty' : '',
-        mode: 'android_file_manual'
-      };
-    }
-    return { label: 'Local Only', dotClass: 'local', mode: 'local' };
-  }
-
-  if ((cfg.storageMode === 'drive_file' || cfg.storageMode === 'icloud_drive') && cfg.icloudLastSyncAt) {
-    return {
-      label: cfg.dirty ? 'Backup · Pending' : 'Device Backup',
-      dotClass: cfg.dirty ? 'dirty' : '',
-      mode: 'drive_file'
-    };
-  }
   return { label: 'Local Only', dotClass: 'local', mode: 'local' };
 }
 
 function isSyncConfigured() {
   const cfg = state.syncConfig || {};
-  const androidLinked = isAndroidApp() ? getAndroidBackupStatus().linked : false;
   return Boolean(
+    cfg.storageMode === 'google_drive' ||
     isGoogleConnected() ||
-    cfg.googleEmail ||
-    androidLinked ||
-    (cfg.storageMode && cfg.storageMode !== 'local') ||
-    cfg.googleLastSyncAt ||
-    cfg.androidLastSyncAt ||
-    cfg.icloudLastSyncAt
+    cfg.googleEmail
   );
 }
 
@@ -1181,72 +1155,54 @@ function renderAccount() {
   const cfg = state.syncConfig || {};
   const gConnected = isGoogleConnected();
   const onAndroid = isAndroidApp();
-  const androidStatus = onAndroid ? getAndroidBackupStatus() : null;
-  const syncActive = isSyncConfigured();
+  const nativeAndroidAuth = hasNativeAndroidGoogleAuth();
+  const nativeInfo = nativeAndroidAuth ? getNativeAndroidGoogleInfo() : null;
+  const googleActive = cfg.storageMode === 'google_drive';
+  const activeEmail = cfg.googleEmail || nativeInfo?.email || '';
   const initials = (p.name || 'DR').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
   const displayOrigin = onAndroid ? WEB_OAUTH_ORIGIN : window.location.origin;
 
-  let googleStatusText = 'Direct cloud sync via Google Drive API — no Google Drive app required';
-  let googleBadgeLabel = 'Not Linked';
+  let googleStatusText = nativeAndroidAuth
+    ? 'Use the Google Account on this phone — no setup needed'
+    : 'Connect your personal Google Drive';
+  let googleBadgeLabel = 'Off';
   let googleBadgeActive = false;
 
-  if (gConnected) {
-    googleStatusText = `${cfg.googleEmail || 'Google Account'} · Synced ${formatTimeAgo(cfg.googleLastSyncAt)}`;
-    googleBadgeLabel = 'Connected';
-    googleBadgeActive = true;
-  } else if (cfg.storageMode === 'google_drive' && cfg.googleEmail) {
-    googleStatusText = `${cfg.googleEmail} · Session expired, tap Sign in to sync`;
-    googleBadgeLabel = 'Reconnect';
-    googleBadgeActive = false;
-  } else if (cfg.googleClientId) {
-    googleStatusText = 'Ready — tap Sign in with Google to sync directly to Drive';
-    googleBadgeLabel = 'Ready';
-    googleBadgeActive = false;
+  if (nativeAndroidAuth) {
+    if (googleActive) {
+      const syncedPart = cfg.googleLastSyncAt
+        ? (cfg.dirty ? `Pending sync · Last ${formatTimeAgo(cfg.googleLastSyncAt)}` : `Auto-synced ${formatTimeAgo(cfg.googleLastSyncAt)}`)
+        : 'Auto-sync active';
+      googleStatusText = `${activeEmail || 'Google Account'} · ${syncedPart}`;
+      googleBadgeLabel = 'Auto-Sync On';
+      googleBadgeActive = true;
+    }
+  } else {
+    if (gConnected) {
+      googleStatusText = `${cfg.googleEmail || 'Google Account'} · Synced ${formatTimeAgo(cfg.googleLastSyncAt)}`;
+      googleBadgeLabel = 'Connected';
+      googleBadgeActive = true;
+    } else if (googleActive && cfg.googleEmail) {
+      googleStatusText = `${cfg.googleEmail} · Session expired, tap Sign in to sync`;
+      googleBadgeLabel = 'Reconnect';
+      googleBadgeActive = false;
+    } else if (cfg.googleClientId) {
+      googleStatusText = 'Ready — tap Sign in with Google to sync';
+      googleBadgeLabel = 'Ready';
+      googleBadgeActive = false;
+    }
   }
-
-  const deviceLastTs = cfg.androidLastSyncAt || cfg.icloudLastSyncAt;
-  const deviceStatusText = onAndroid && androidStatus.linked
-    ? `Linked: ${androidStatus.displayName || 'PICU-Logbook-Sync.json'}${deviceLastTs ? ` · Saved ${formatTimeAgo(deviceLastTs)}` : ''}`
-    : deviceLastTs
-      ? `Last local backup ${formatTimeAgo(deviceLastTs)}`
-      : 'Export or restore portable JSON backups on this device';
 
   return `
     <section class="panel">
       <div class="panel-header">
         <div>
-          <h3 class="panel-title">Storage &amp; Cloud Sync</h3>
-          <p class="panel-sub">Your logs stay private on-device and sync directly to your personal Google Drive over HTTPS.</p>
+          <h3 class="panel-title">Backup &amp; Storage</h3>
+          <p class="panel-sub">Choose automatic Google Account backup or keep logs strictly on this device.</p>
         </div>
       </div>
 
-      <!-- 1. Local On-Device Storage -->
-      <div class="sync-card">
-        <div class="sync-card-head">
-          <div class="sync-provider-id">
-            <div class="sync-provider-icon" style="background:var(--primary-soft);color:var(--primary)">
-              ${UI_ICONS.device}
-            </div>
-            <div>
-              <div class="sync-provider-title">On-Device Storage</div>
-              <div class="sync-provider-meta">${state.storageStats.count} entries · ${formatBytes(state.storageStats.jsonBytes)} · Offline-first</div>
-            </div>
-          </div>
-          <span class="provider-badge connected">${state.storagePersisted ? 'Protected' : 'Active'}</span>
-        </div>
-        <div class="toggle-row" style="padding-bottom:2px">
-          <div class="toggle-info">
-            <strong>Auto-sync on save</strong>
-            <span>Automatically sync changes when signed in to Google Drive</span>
-          </div>
-          <label class="switch">
-            <input type="checkbox" id="toggle-autosync" ${cfg.autoSync ? 'checked' : ''} />
-            <span class="switch-slider"></span>
-          </label>
-        </div>
-      </div>
-
-      <!-- 2. Direct Google Drive Cloud Sync (Works WITHOUT Google Drive app!) -->
+      <!-- 1. Google Account Backup (WhatsApp-style 1-click on Android) -->
       <div class="sync-card">
         <div class="sync-card-head">
           <div class="sync-provider-id">
@@ -1254,7 +1210,7 @@ function renderAccount() {
               ${UI_ICONS.gdrive}
             </div>
             <div>
-              <div class="sync-provider-title">Google Drive Cloud Sync</div>
+              <div class="sync-provider-title">Google Account Backup</div>
               <div class="sync-provider-meta">${esc(googleStatusText)}</div>
             </div>
           </div>
@@ -1263,123 +1219,160 @@ function renderAccount() {
           </span>
         </div>
 
-        <p class="sync-desc">
-          Syncs a single private <code>PICU-Logbook-Sync.json</code> directly to your Google Drive using the restricted <code>drive.file</code> API${onAndroid ? ' — <strong>works without the Google Drive app installed</strong>' : ''}.
-        </p>
-
-        ${cfg.googleClientId ? `
-          <div class="row-wrap" style="margin-bottom:8px">
-            ${gConnected ? `
-              <button class="btn btn-primary btn-sm" data-action="google-sync" ${state.syncing ? 'disabled' : ''}>
-                ${state.syncing ? 'Syncing...' : 'Sync Now'}
+        ${nativeAndroidAuth ? `
+          ${googleActive ? `
+            <p class="sync-desc">
+              Every new entry, edit, or deletion automatically backs up to <code>PICU-Logbook-Sync.json</code> in your Google Drive—even without the Google Drive app installed.
+            </p>
+            <div class="toggle-row" style="padding:4px 0 10px">
+              <div class="toggle-info">
+                <strong>Auto-sync on every change</strong>
+                <span>Sync automatically whenever you log, edit, or delete</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggle-autosync" ${cfg.autoSync !== false ? 'checked' : ''} />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+            <div class="row-wrap">
+              <button class="btn btn-primary btn-sm" data-action="android-google-sync" ${state.syncing ? 'disabled' : ''}>
+                ${state.syncing ? 'Backing up...' : 'Back Up Now'}
               </button>
-              <button class="btn btn-secondary btn-sm" data-action="google-connect" ${state.syncing ? 'disabled' : ''}>
-                Switch Account
+              <button class="btn btn-secondary btn-sm" data-action="android-google-switch" ${state.syncing ? 'disabled' : ''}>
+                Change Account
               </button>
-            ` : `
-              <button class="btn btn-primary btn-sm" data-action="google-connect" ${state.syncing ? 'disabled' : ''}>
-                ${state.syncing ? 'Signing in...' : 'Sign in with Google'}
-              </button>
-              <button class="btn btn-secondary btn-sm" data-action="google-sync" ${state.syncing ? 'disabled' : ''}>
-                Sync Now
-              </button>
-            `}
-            ${(gConnected || cfg.storageMode === 'google_drive' || cfg.googleEmail) ? `
               <button class="btn btn-subtle btn-sm" style="color:var(--danger)" data-action="disconnect-sync">
-                Disconnect
+                Save Locally Only
               </button>
-            ` : ''}
-          </div>
-          <details class="setup-guide">
-            <summary>Change or Remove Google OAuth Client ID</summary>
-            <div class="field-wrap" style="margin:10px 0">
+            </div>
+          ` : `
+            <p class="sync-desc">
+              Tap once to choose the Google Account already signed in on your phone and grant Drive backup permission. All changes sync automatically—no configuration or Google Drive app needed.
+            </p>
+            <div class="row-wrap">
+              <button class="btn btn-primary btn-sm" data-action="android-google-connect" ${state.syncing ? 'disabled' : ''}>
+                ${state.syncing ? 'Connecting...' : 'Back up to Google Account'}
+              </button>
+            </div>
+          `}
+
+          ${state.androidAuthSetupInfo ? `
+            <div class="info-banner warning" style="margin-top:12px;flex-direction:column;align-items:stretch;gap:8px">
+              <div style="font-size:12.5px;line-height:1.45">
+                <strong>One-time Google Cloud Registration Needed (Code 10):</strong> Register this app&apos;s Android OAuth client once in Google Cloud Console (enable <strong>Google Drive API</strong> → <strong>Credentials → Create OAuth Client ID → Android</strong>):
+              </div>
+              <div class="code-box">
+                <span>${esc(state.androidAuthSetupInfo.packageName)}</span>
+                <button type="button" class="btn btn-subtle btn-sm" data-copy="${esc(state.androidAuthSetupInfo.packageName)}">Copy</button>
+              </div>
+              ${state.androidAuthSetupInfo.sha1 ? `
+                <div class="code-box">
+                  <span style="font-size:11px;word-break:break-all">${esc(state.androidAuthSetupInfo.sha1)}</span>
+                  <button type="button" class="btn btn-subtle btn-sm" data-copy="${esc(state.androidAuthSetupInfo.sha1)}">Copy SHA-1</button>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+        ` : `
+          <p class="sync-desc">
+            Syncs a private <code>PICU-Logbook-Sync.json</code> directly to your Google Drive using the restricted <code>drive.file</code> scope.
+          </p>
+          ${cfg.googleClientId ? `
+            <div class="toggle-row" style="padding:4px 0 10px">
+              <div class="toggle-info">
+                <strong>Auto-sync on every change</strong>
+                <span>Automatically sync changes when signed in to Google Drive</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggle-autosync" ${cfg.autoSync !== false ? 'checked' : ''} />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+            <div class="row-wrap" style="margin-bottom:8px">
+              ${gConnected ? `
+                <button class="btn btn-primary btn-sm" data-action="google-sync" ${state.syncing ? 'disabled' : ''}>
+                  ${state.syncing ? 'Syncing...' : 'Back Up Now'}
+                </button>
+                <button class="btn btn-secondary btn-sm" data-action="google-connect" ${state.syncing ? 'disabled' : ''}>
+                  Switch Account
+                </button>
+              ` : `
+                <button class="btn btn-primary btn-sm" data-action="google-connect" ${state.syncing ? 'disabled' : ''}>
+                  ${state.syncing ? 'Signing in...' : 'Sign in with Google'}
+                </button>
+              `}
+              ${(gConnected || googleActive || cfg.googleEmail) ? `
+                <button class="btn btn-subtle btn-sm" style="color:var(--danger)" data-action="disconnect-sync">
+                  Save Locally Only
+                </button>
+              ` : ''}
+            </div>
+            <details class="setup-guide">
+              <summary>Change or Remove Google OAuth Client ID</summary>
+              <div class="field-wrap" style="margin:10px 0">
+                <label class="field-label">Google OAuth Web Client ID</label>
+                <input id="google-client-id" class="input" placeholder="1234567890-xxxx.apps.googleusercontent.com" value="${esc(cfg.googleClientId)}" />
+              </div>
+              <div class="row-wrap" style="margin-bottom:8px">
+                <button class="btn btn-primary btn-sm" data-action="google-connect">Save &amp; Sign in</button>
+                <button class="btn btn-subtle btn-sm" style="color:var(--danger)" data-action="google-clear-client">Remove Client ID</button>
+              </div>
+            </details>
+          ` : `
+            <div class="field-wrap" style="margin:8px 0 10px">
               <label class="field-label">Google OAuth Web Client ID</label>
               <input id="google-client-id" class="input" placeholder="1234567890-xxxx.apps.googleusercontent.com" value="${esc(cfg.googleClientId)}" />
             </div>
             <div class="row-wrap" style="margin-bottom:8px">
-              <button class="btn btn-primary btn-sm" data-action="google-connect">Save &amp; Sign in</button>
-              <button class="btn btn-subtle btn-sm" style="color:var(--danger)" data-action="google-clear-client">Remove Client ID</button>
+              <button class="btn btn-primary btn-sm" data-action="google-connect" ${state.syncing ? 'disabled' : ''}>
+                ${state.syncing ? 'Opening Google...' : 'Save &amp; Sign in with Google'}
+              </button>
             </div>
-          </details>
-        ` : `
-          <div class="field-wrap" style="margin:8px 0 10px">
-            <label class="field-label">Google OAuth Web Client ID</label>
-            <input id="google-client-id" class="input" placeholder="1234567890-xxxx.apps.googleusercontent.com" value="${esc(cfg.googleClientId)}" />
-          </div>
-          <div class="row-wrap" style="margin-bottom:8px">
-            <button class="btn btn-primary btn-sm" data-action="google-connect" ${state.syncing ? 'disabled' : ''}>
-              ${state.syncing ? 'Opening Google...' : 'Save &amp; Sign in with Google'}
-            </button>
-          </div>
-          <details class="setup-guide">
-            <summary>1-Time Google Cloud Setup Guide (Free, 2 mins)</summary>
-            <ol>
-              <li>Open <strong>console.cloud.google.com</strong> → enable <strong>Google Drive API</strong> and configure OAuth Consent Screen (External → add your Gmail as a Test User).</li>
-              <li>Go to <strong>Credentials → Create OAuth Client ID → Web Application</strong>.</li>
-              <li>Add this <strong>Authorized JavaScript Origin</strong>:
-                <div class="code-box" style="margin-top:6px">
-                  <span>${esc(displayOrigin)}</span>
-                  <button type="button" class="btn btn-subtle btn-sm" data-copy="${esc(displayOrigin)}">Copy</button>
-                </div>
-              </li>
-              <li>Add this <strong>Authorized Redirect URI</strong> (enables direct Android sign-in without the Google Drive app):
-                <div class="code-box" style="margin-top:6px">
-                  <span>${esc(ANDROID_OAUTH_REDIRECT_URI)}</span>
-                  <button type="button" class="btn btn-subtle btn-sm" data-copy="${esc(ANDROID_OAUTH_REDIRECT_URI)}">Copy</button>
-                </div>
-              </li>
-              <li>Paste your Client ID above and tap <strong>Save &amp; Sign in with Google</strong>.</li>
-            </ol>
-          </details>
+            <details class="setup-guide">
+              <summary>Web Google Cloud Setup Guide (1-time)</summary>
+              <ol>
+                <li>Enable <strong>Google Drive API</strong> in Google Cloud Console.</li>
+                <li>Create an <strong>OAuth Client ID (Web Application)</strong> and add this Authorized JavaScript Origin:
+                  <div class="code-box" style="margin-top:6px">
+                    <span>${esc(displayOrigin)}</span>
+                    <button type="button" class="btn btn-subtle btn-sm" data-copy="${esc(displayOrigin)}">Copy</button>
+                  </div>
+                </li>
+                <li>Paste your Client ID above and tap <strong>Save &amp; Sign in</strong>.</li>
+              </ol>
+            </details>
+          `}
         `}
       </div>
 
-      <!-- 3. Offline Device Backup & Restore -->
+      <!-- 2. Local On-Device Storage & Manual File Backup -->
       <div class="sync-card">
         <div class="sync-card-head">
           <div class="sync-provider-id">
-            <div class="sync-provider-icon" style="background:var(--bg-subtle);color:var(--text-secondary)">
-              ${UI_ICONS.download}
+            <div class="sync-provider-icon" style="background:var(--primary-soft);color:var(--primary)">
+              ${UI_ICONS.device}
             </div>
             <div>
-              <div class="sync-provider-title">Device File Backup &amp; Restore</div>
-              <div class="sync-provider-meta">${esc(deviceStatusText)}</div>
+              <div class="sync-provider-title">Save Locally (On-Device)</div>
+              <div class="sync-provider-meta">${state.storageStats.count} entries · ${formatBytes(state.storageStats.jsonBytes)} · Offline-first</div>
             </div>
           </div>
-          <span class="provider-badge ${onAndroid && androidStatus.linked ? 'connected' : 'idle'}">
-            ${onAndroid && androidStatus.linked ? 'File Linked' : 'Manual'}
+          <span class="provider-badge ${!googleActive ? 'connected' : 'idle'}">
+            ${!googleActive ? 'Active Mode' : (state.storagePersisted ? 'Local Copy' : 'Offline Cache')}
           </span>
         </div>
-
-        <div class="row-wrap" style="margin-bottom:4px">
-          ${onAndroid && androidStatus.hasGoogleDriveApp ? `
-            <button class="btn btn-secondary btn-sm" data-action="android-drive-upload" ${state.syncing ? 'disabled' : ''}>
-              Upload via Drive App
-            </button>
+        <p class="sync-desc">
+          Your full logbook is always stored privately on this device and works 100% offline. You can also export or restore a portable JSON backup anytime.
+        </p>
+        <div class="row-wrap">
+          ${googleActive ? `
+            <button class="btn btn-secondary btn-sm" data-action="disconnect-sync">Use Local Only</button>
           ` : ''}
-          ${onAndroid ? `
-            ${androidStatus.linked ? `
-              <button class="btn btn-secondary btn-sm" data-action="android-sync-now" ${state.syncing ? 'disabled' : ''}>Sync Linked File</button>
-              <button class="btn btn-secondary btn-sm" data-action="android-link-file" ${state.syncing ? 'disabled' : ''}>Change File</button>
-            ` : `
-              <button class="btn btn-secondary btn-sm" data-action="export-json">Save Backup to Device</button>
-            `}
-            <label class="btn btn-secondary btn-sm" style="cursor:pointer">
-              Restore &amp; Merge
-              <input type="file" id="android-import-input" accept=".json,.picubook.json,application/json" hidden />
-            </label>
-          ` : `
-            <button class="btn btn-secondary btn-sm" data-action="drive-backup-save">Save Backup File</button>
-            <label class="btn btn-secondary btn-sm" style="cursor:pointer">
-              Restore &amp; Merge
-              <input type="file" id="icloud-import-input" accept=".json,.picubook.json,application/json" hidden />
-            </label>
-          `}
-          ${syncActive && cfg.storageMode !== 'google_drive' ? `
-            <button class="btn btn-subtle btn-sm" style="color:var(--danger)" data-action="disconnect-sync">
-              Switch to Local Only
-            </button>
-          ` : ''}
+          <button class="btn btn-secondary btn-sm" data-action="${onAndroid ? 'export-json' : 'drive-backup-save'}">Export Backup File</button>
+          <label class="btn btn-secondary btn-sm" style="cursor:pointer">
+            Restore &amp; Merge
+            <input type="file" id="${onAndroid ? 'android-import-input' : 'icloud-import-input'}" accept=".json,.picubook.json,application/json" hidden />
+          </label>
         </div>
       </div>
     </section>
@@ -1663,101 +1656,104 @@ function renderModal() {
 
   if (state.modal.type === 'sync-switcher') {
     const cfg = state.syncConfig || {};
-    const onAndroid = isAndroidApp();
-    const androidStatus = onAndroid ? getAndroidBackupStatus() : null;
+    const nativeAndroidAuth = hasNativeAndroidGoogleAuth();
     const gConnected = isGoogleConnected();
+    const googleActive = cfg.storageMode === 'google_drive';
     const pill = getSyncPillInfo();
-    const syncActive = isSyncConfigured();
-    const lastTs = cfg.storageMode === 'google_drive'
-      ? cfg.googleLastSyncAt
-      : (onAndroid ? (cfg.androidLastSyncAt || cfg.icloudLastSyncAt) : cfg.icloudLastSyncAt);
 
     let modeSubtitle = 'All entries stay offline on this device only.';
-    if (cfg.storageMode === 'google_drive') {
-      modeSubtitle = gConnected
-        ? `${cfg.googleEmail || 'Google Drive'}${lastTs ? ` · Synced ${formatTimeAgo(lastTs)}` : ' · Connected over HTTPS'}`
-        : `${cfg.googleEmail ? `${cfg.googleEmail} · ` : ''}Session expired — tap Sync to sign in`;
-    } else if (onAndroid && androidStatus.linked) {
-      const loc = androidStatus.provider === 'google_drive' ? 'Google Drive' : 'Device Storage';
-      modeSubtitle = `Linked to ${androidStatus.displayName || 'PICU-Logbook-Sync.json'} (${loc})${lastTs ? ` · Synced ${formatTimeAgo(lastTs)}` : ''}`;
-    } else if (syncActive && lastTs) {
-      modeSubtitle = `Last backup saved ${formatTimeAgo(lastTs)}`;
+    if (googleActive) {
+      if (nativeAndroidAuth) {
+        modeSubtitle = `${cfg.googleEmail || 'Google Account'} · Auto-syncs on every change${cfg.googleLastSyncAt ? ` · Last synced ${formatTimeAgo(cfg.googleLastSyncAt)}` : ''}`;
+      } else {
+        modeSubtitle = gConnected
+          ? `${cfg.googleEmail || 'Google Drive'}${cfg.googleLastSyncAt ? ` · Synced ${formatTimeAgo(cfg.googleLastSyncAt)}` : ''}`
+          : `${cfg.googleEmail ? `${cfg.googleEmail} · ` : ''}Session expired — tap Sync to sign in`;
+      }
     }
 
     root.innerHTML = `
       <div class="modal-backdrop" data-close-modal="true">
-        <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Storage and Sync Mode" style="max-width:460px">
+        <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Backup and Storage Mode" style="max-width:460px">
           <div class="modal-header">
             <div class="modal-title-group">
-              <h3 class="modal-title">Storage &amp; Sync</h3>
-              <span class="provider-badge ${syncActive ? 'connected' : 'idle'}">${esc(pill.label)}</span>
+              <h3 class="modal-title">Backup &amp; Storage</h3>
+              <span class="provider-badge ${googleActive ? 'connected' : 'idle'}">${esc(pill.label)}</span>
             </div>
             <button class="icon-btn" data-action="close-modal" aria-label="Close">${UI_ICONS.close}</button>
           </div>
           <div class="modal-body">
             <div class="sync-card" style="margin-bottom:12px">
-              <div style="font-size:13.5px;font-weight:700;margin-bottom:3px">Current Mode: ${esc(pill.label)}</div>
+              <div style="font-size:13.5px;font-weight:700;margin-bottom:3px">${googleActive ? 'Google Account Backup (Auto-Sync)' : 'Saving Locally Only'}</div>
               <div style="font-size:12.5px;color:var(--text-secondary);line-height:1.45">${esc(modeSubtitle)}</div>
             </div>
 
             <div class="action-list">
-              ${cfg.googleClientId ? `
-                <button type="button" class="action-row" data-action="google-sync">
-                  <div>
-                    <strong>${gConnected ? 'Sync with Google Drive Now' : 'Sign in &amp; Sync Google Drive'}</strong>
-                    <span>${esc(cfg.googleEmail || 'Direct cloud sync over HTTPS — no Drive app needed')}</span>
-                  </div>
-                  ${UI_ICONS.chevron}
-                </button>
-                <button type="button" class="action-row" data-action="google-connect">
-                  <div>
-                    <strong>Switch Google Account</strong>
-                    <span>Sign in with a different Google Drive account</span>
-                  </div>
-                  ${UI_ICONS.chevron}
-                </button>
+              ${nativeAndroidAuth ? `
+                ${googleActive ? `
+                  <button type="button" class="action-row" data-action="android-google-sync">
+                    <div>
+                      <strong>Back Up to Google Drive Now</strong>
+                      <span>Sync ${esc(cfg.googleEmail || 'your Google Account')} immediately</span>
+                    </div>
+                    ${UI_ICONS.chevron}
+                  </button>
+                  <button type="button" class="action-row" data-action="android-google-switch">
+                    <div>
+                      <strong>Change Google Account</strong>
+                      <span>Pick another Google Account signed in on this phone</span>
+                    </div>
+                    ${UI_ICONS.chevron}
+                  </button>
+                  <button type="button" class="action-row danger" data-action="disconnect-sync">
+                    <div>
+                      <strong>Save Locally Only</strong>
+                      <span>Turn off Google Drive backup and store strictly on this device</span>
+                    </div>
+                    ${UI_ICONS.chevron}
+                  </button>
+                ` : `
+                  <button type="button" class="action-row" data-action="android-google-connect">
+                    <div>
+                      <strong>Back up to Google Account</strong>
+                      <span>1-tap permission using your phone&apos;s Google Account — auto-syncs every change</span>
+                    </div>
+                    ${UI_ICONS.chevron}
+                  </button>
+                `}
               ` : `
-                <button type="button" class="action-row" data-action="open-sync-tab">
-                  <div>
-                    <strong>Connect Google Drive (Direct Cloud Sync)</strong>
-                    <span>Works over HTTPS without installing the Google Drive app</span>
-                  </div>
-                  ${UI_ICONS.chevron}
-                </button>
+                ${cfg.googleClientId ? `
+                  <button type="button" class="action-row" data-action="google-sync">
+                    <div>
+                      <strong>${gConnected ? 'Back Up to Google Drive Now' : 'Sign in &amp; Sync Google Drive'}</strong>
+                      <span>${esc(cfg.googleEmail || 'Direct cloud sync to Google Drive')}</span>
+                    </div>
+                    ${UI_ICONS.chevron}
+                  </button>
+                  ${googleActive ? `
+                    <button type="button" class="action-row danger" data-action="disconnect-sync">
+                      <div>
+                        <strong>Save Locally Only</strong>
+                        <span>Turn off Google Drive sync and store strictly on this device</span>
+                      </div>
+                      ${UI_ICONS.chevron}
+                    </button>
+                  ` : ''}
+                ` : `
+                  <button type="button" class="action-row" data-action="open-sync-tab">
+                    <div>
+                      <strong>Connect Google Drive</strong>
+                      <span>Set up direct cloud sync to your Google Drive</span>
+                    </div>
+                    ${UI_ICONS.chevron}
+                  </button>
+                `}
               `}
-
-              ${onAndroid && androidStatus.hasGoogleDriveApp ? `
-                <button type="button" class="action-row" data-action="android-drive-upload">
-                  <div>
-                    <strong>Upload via Google Drive App</strong>
-                    <span>Send backup file directly to the installed Google Drive app</span>
-                  </div>
-                  ${UI_ICONS.chevron}
-                </button>
-              ` : ''}
-
-              <button type="button" class="action-row" data-action="${onAndroid ? 'export-json' : 'drive-backup-save'}">
-                <div>
-                  <strong>Save Offline Backup File</strong>
-                  <span>Export portable JSON backup to device storage</span>
-                </div>
-                ${UI_ICONS.chevron}
-              </button>
-
-              ${syncActive ? `
-                <button type="button" class="action-row danger" data-action="disconnect-sync">
-                  <div>
-                    <strong>Switch to Local Only</strong>
-                    <span>Disconnect Google Drive sync and keep logs strictly on-device</span>
-                  </div>
-                  ${UI_ICONS.chevron}
-                </button>
-              ` : ''}
 
               <button type="button" class="action-row" data-action="open-sync-tab">
                 <div>
-                  <strong>Open Full Sync Settings</strong>
-                  <span>Manage Google Drive OAuth, Restore &amp; Merge, and Auto-Sync</span>
+                  <strong>Open Backup &amp; Storage Settings</strong>
+                  <span>Manage Google backup, export JSON, or restore entries</span>
                 </div>
                 ${UI_ICONS.chevron}
               </button>
@@ -2074,17 +2070,38 @@ async function handleSaveEntry() {
   await reloadAll();
   showToast(entryId ? 'Entry updated!' : `${getCategory(categoryId).name} logged!`, 'success');
 
-  // Attempt background auto-sync if cloud provider is actively connected
+  triggerBackgroundAutoSync();
+  return saved;
+}
+
+async function triggerBackgroundAutoSync({ silent = true } = {}) {
+  const cfg = state.syncConfig || {};
+  if (cfg.storageMode !== 'google_drive' || cfg.autoSync === false) return null;
+  if (!navigator.onLine) return null;
+
+  state.syncing = true;
+  render();
   try {
     const syncRes = await maybeAutoSync();
     if (syncRes) {
+      state.androidAuthSetupInfo = null;
       await reloadAll();
-      showToast(`Auto-synced to ${syncRes.provider || 'cloud'}`, 'success');
+      if (!silent) showToast('Backed up to Google Drive', 'success');
     }
+    return syncRes;
   } catch (err) {
+    if (err.developerSetupRequired) {
+      state.androidAuthSetupInfo = {
+        packageName: err.packageName || 'com.piculogbook.app',
+        sha1: err.sha1 || ''
+      };
+    }
     console.warn('Auto-sync skipped:', err.message);
+    return null;
+  } finally {
+    state.syncing = false;
+    await reloadAll();
   }
-  return saved;
 }
 
 async function checkForAppUpdate() {
@@ -2217,6 +2234,7 @@ document.addEventListener('click', async (e) => {
         state.modal = null;
         await reloadAll();
         showToast('Entry deleted');
+        triggerBackgroundAutoSync();
       }
     };
     renderModal();
@@ -2414,41 +2432,51 @@ document.addEventListener('click', async (e) => {
     state.tab = 'account';
     render();
     window.scrollTo({ top: 0, behavior: 'instant' });
-  } else if (action === 'android-drive-upload') {
+  } else if (action === 'android-google-connect' || action === 'android-google-switch') {
     state.modal = null;
     try {
-      const res = await runWithSyncSpinner(() => sendBackupToGoogleDriveApp());
-      if (res.directDrive) {
-        showToast('Opened Google Drive to save your backup', 'success');
-      } else {
-        showToast('Choose Google Drive from the share sheet to save', 'success');
+      const res = await runWithSyncSpinner(() =>
+        syncWithGoogleDrive({ interactive: true, pickAccount: true })
+      );
+      state.androidAuthSetupInfo = null;
+      showToast(`Google Drive backup active (+${res.added} restored, synced)`, 'success');
+    } catch (err) {
+      if (err.developerSetupRequired) {
+        state.androidAuthSetupInfo = {
+          packageName: err.packageName || 'com.piculogbook.app',
+          sha1: err.sha1 || ''
+        };
+        state.tab = 'account';
+        render();
+        showToast('One-time Google Cloud registration needed (see Backup & Storage)', 'error');
+      } else if (err.message !== 'Cancelled') {
+        showToast(err.message, 'error');
       }
-    } catch (err) {
-      if (err.message !== 'Cancelled') showToast(err.message, 'error');
     }
-  } else if (action === 'android-link-file') {
+  } else if (action === 'android-google-sync') {
     state.modal = null;
     try {
-      const res = await runWithSyncSpinner(() => linkAndroidSyncFile());
-      const where = res.provider === 'google_drive' ? 'Google Drive' : 'Device Storage';
-      if (res.persisted) {
-        showToast(`Linked ${res.displayName} in ${where}`, 'success');
-      } else {
-        showToast(`Saved ${res.displayName} to ${where}`, 'success');
+      const res = await runWithSyncSpinner(() =>
+        syncWithGoogleDrive({ interactive: true, pickAccount: false })
+      );
+      state.androidAuthSetupInfo = null;
+      showToast(`Backed up to Google Drive (+${res.added} new, ${res.updated} updated)`, 'success');
+    } catch (err) {
+      if (err.developerSetupRequired) {
+        state.androidAuthSetupInfo = {
+          packageName: err.packageName || 'com.piculogbook.app',
+          sha1: err.sha1 || ''
+        };
+        state.tab = 'account';
+        render();
+        showToast('One-time Google Cloud registration needed (see Backup & Storage)', 'error');
+      } else if (err.message !== 'Cancelled') {
+        showToast(err.message, 'error');
       }
-    } catch (err) {
-      if (err.message !== 'Cancelled') showToast(err.message, 'error');
-    }
-  } else if (action === 'android-sync-now') {
-    state.modal = null;
-    try {
-      const res = await runWithSyncSpinner(() => syncAndroidLinkedFile());
-      showToast(`Synced ${res.provider} (+${res.added} new, ${res.updated} updated)`, 'success');
-    } catch (err) {
-      showToast(err.message, 'error');
     }
   } else if (action === 'disconnect-sync') {
     state.modal = null;
+    state.androidAuthSetupInfo = null;
     await disconnectAllSync();
     await reloadAll();
     showToast('Switched to Local Only storage', 'success');
@@ -2584,6 +2612,7 @@ document.addEventListener('change', async (e) => {
     try {
       const res = await runWithSyncSpinner(() => importAndMergeFromFile(el.files[0]));
       showToast(`Merged ${res.fileName}: +${res.added} added, ${res.updated} updated`, 'success');
+      triggerBackgroundAutoSync();
     } catch (err) {
       showToast(`Import failed: ${err.message}`, 'error');
     }
@@ -2626,6 +2655,7 @@ document.addEventListener('submit', async (e) => {
     });
     await reloadAll();
     showToast('Clinician profile saved', 'success');
+    triggerBackgroundAutoSync();
   }
 });
 
@@ -2685,18 +2715,25 @@ async function boot() {
   };
   setInterval(checkShiftBoundary, 30000);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) checkShiftBoundary();
-  });
-
-  // Support Android OAuth callback recovery if OS recreated MainActivity during browser sign-in
-  window.addEventListener('picu-oauth-restored', async () => {
-    try {
-      const res = await runWithSyncSpinner(() => syncWithGoogleDrive());
-      showToast(`Google Drive synced (+${res.added} added, ${res.updated} updated)`, 'success');
-    } catch (err) {
-      showToast(err.message, 'error');
+    if (!document.hidden) {
+      checkShiftBoundary();
+      if (state.syncConfig?.storageMode === 'google_drive' && state.syncConfig?.dirty && navigator.onLine) {
+        triggerBackgroundAutoSync();
+      }
     }
   });
+
+  // Automatically flush any offline changes to Google Drive the moment connection returns
+  window.addEventListener('online', () => {
+    if (state.syncConfig?.storageMode === 'google_drive' && state.syncConfig?.dirty) {
+      triggerBackgroundAutoSync();
+    }
+  });
+
+  // Auto-sync any pending offline edits on startup
+  if (state.syncConfig?.storageMode === 'google_drive' && state.syncConfig?.dirty && navigator.onLine) {
+    triggerBackgroundAutoSync();
+  }
 
   // Support PWA / Android App Shortcuts (?quick=airway, etc.)
   const params = new URLSearchParams(window.location.search);
