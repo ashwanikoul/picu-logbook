@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
@@ -49,6 +50,7 @@ import java.security.MessageDigest
 class MainActivity : AppCompatActivity() {
 
     companion object {
+        private const val TAG = "PICUSync"
         private const val PREFS_OAUTH = "picu_google_auth_prefs"
         private const val KEY_GOOGLE_EMAIL = "google_email"
         private const val KEY_ACCESS_TOKEN = "access_token"
@@ -70,6 +72,7 @@ class MainActivity : AppCompatActivity() {
 
     private var pendingAuthRequestId: String? = null
     private var pendingAuthEmail: String? = null
+    private var consentLaunchedAtMs: Long = 0L
 
     private val authPrefs by lazy {
         getSharedPreferences(PREFS_OAUTH, Context.MODE_PRIVATE)
@@ -127,6 +130,7 @@ class MainActivity : AppCompatActivity() {
     ) { result ->
         val reqId = pendingAuthRequestId ?: return@registerForActivityResult
         val pickedEmail = result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+        Log.i(TAG, "accountPickerLauncher resultCode=${result.resultCode}, pickedEmail=${!pickedEmail.isNullOrBlank()}")
         if (result.resultCode != RESULT_OK || pickedEmail.isNullOrBlank()) {
             pendingAuthRequestId = null
             pendingAuthEmail = null
@@ -146,56 +150,78 @@ class MainActivity : AppCompatActivity() {
     ) { result ->
         val reqId = pendingAuthRequestId
         val email = pendingAuthEmail
+        val elapsedMs = System.currentTimeMillis() - consentLaunchedAtMs
         pendingAuthRequestId = null
         pendingAuthEmail = null
         if (reqId == null) return@registerForActivityResult
 
-        if (result.resultCode != RESULT_OK || result.data == null) {
+        Log.i(TAG, "authConsentLauncher resultCode=${result.resultCode}, hasData=${result.data != null}, elapsedMs=$elapsedMs")
+
+        // Always inspect result.data first—even on RESULT_CANCELED, Play Services may include an ApiException Status
+        if (result.data != null) {
+            try {
+                val authResult = Identity.getAuthorizationClient(this)
+                    .getAuthorizationResultFromIntent(result.data)
+                val token = authResult.accessToken
+                if (result.resultCode == RESULT_OK && !token.isNullOrBlank()) {
+                    val resolvedEmail = email?.ifBlank { null }
+                        ?: authPrefs.getString(KEY_GOOGLE_EMAIL, "") ?: ""
+                    val expiresAt = System.currentTimeMillis() + 55 * 60 * 1000L
+                    authPrefs.edit()
+                        .putString(KEY_GOOGLE_EMAIL, resolvedEmail)
+                        .putString(KEY_ACCESS_TOKEN, token)
+                        .putLong(KEY_TOKEN_EXPIRY, expiresAt)
+                        .apply()
+                    Log.i(TAG, "Google Drive authorization succeeded")
+                    emitSyncCallback(reqId, JSONObject().apply {
+                        put("ok", true)
+                        put("email", resolvedEmail)
+                        put("accessToken", token)
+                        put("expiresAt", expiresAt)
+                    })
+                    return@registerForActivityResult
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "getAuthorizationResultFromIntent threw: ${e.javaClass.simpleName}: ${e.message}")
+                emitAuthError(reqId, e)
+                return@registerForActivityResult
+            }
+        }
+
+        // If Google Play Services aborted almost instantaneously (<1200ms), it's a Play Services / OAuth registration block
+        if (result.resultCode != RESULT_OK && elapsedMs < 1200L) {
+            val sha1 = getAppSigningSha1()
+            Log.w(TAG, "Google consent screen aborted immediately (${elapsedMs}ms) — likely missing Android OAuth Client ID for ${BuildConfig.APPLICATION_ID} / $sha1")
             emitSyncCallback(reqId, JSONObject().apply {
                 put("ok", false)
-                put("cancelled", true)
+                put("developerSetupRequired", true)
+                put("statusCode", 10)
+                put("packageName", BuildConfig.APPLICATION_ID)
+                put("sha1", sha1)
+                put(
+                    "error",
+                    "Google Play Services closed the permission dialog immediately (code 10). Register package ${BuildConfig.APPLICATION_ID} with SHA-1 $sha1 in Google Cloud Console."
+                )
             })
             return@registerForActivityResult
         }
 
-        try {
-            val authResult = Identity.getAuthorizationClient(this)
-                .getAuthorizationResultFromIntent(result.data)
-            val token = authResult.accessToken
-            if (!token.isNullOrBlank()) {
-                val resolvedEmail = email?.ifBlank { null }
-                    ?: authPrefs.getString(KEY_GOOGLE_EMAIL, "") ?: ""
-                val expiresAt = System.currentTimeMillis() + 55 * 60 * 1000L
-                authPrefs.edit()
-                    .putString(KEY_GOOGLE_EMAIL, resolvedEmail)
-                    .putString(KEY_ACCESS_TOKEN, token)
-                    .putLong(KEY_TOKEN_EXPIRY, expiresAt)
-                    .apply()
-                emitSyncCallback(reqId, JSONObject().apply {
-                    put("ok", true)
-                    put("email", resolvedEmail)
-                    put("accessToken", token)
-                    put("expiresAt", expiresAt)
-                })
-            } else {
-                emitSyncCallback(reqId, JSONObject().apply {
-                    put("ok", false)
-                    put("error", "Google Drive permission was not granted. Please try again.")
-                })
-            }
-        } catch (e: Exception) {
-            emitAuthError(reqId, e)
-        }
+        emitSyncCallback(reqId, JSONObject().apply {
+            put("ok", false)
+            put("cancelled", true)
+            put("error", "Google Drive permission was cancelled.")
+        })
     }
 
     private fun requestDriveAuthorization(requestId: String, accountEmail: String?, interactive: Boolean) {
         val playStatus = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this)
+        Log.i(TAG, "requestDriveAuthorization interactive=$interactive hasAccount=${!accountEmail.isNullOrBlank()} playStatus=$playStatus")
         if (playStatus != ConnectionResult.SUCCESS) {
             pendingAuthRequestId = null
             pendingAuthEmail = null
             emitSyncCallback(requestId, JSONObject().apply {
                 put("ok", false)
-                put("error", "Google Play Services is required for Google Account backup on this device.")
+                put("error", "Google Play Services is unavailable on this device (status $playStatus).")
             })
             return
         }
@@ -209,6 +235,7 @@ class MainActivity : AppCompatActivity() {
         Identity.getAuthorizationClient(this)
             .authorize(builder.build())
             .addOnSuccessListener { authResult ->
+                Log.i(TAG, "authorize() succeeded: hasResolution=${authResult.hasResolution()}, hasToken=${!authResult.accessToken.isNullOrBlank()}")
                 if (authResult.hasResolution()) {
                     if (!interactive) {
                         pendingAuthRequestId = null
@@ -226,17 +253,19 @@ class MainActivity : AppCompatActivity() {
                         pendingAuthEmail = null
                         emitSyncCallback(requestId, JSONObject().apply {
                             put("ok", false)
-                            put("error", "Unable to open Google permission dialog.")
+                            put("error", "Google Play Services did not return a permission prompt.")
                         })
                         return@addOnSuccessListener
                     }
                     try {
                         pendingAuthRequestId = requestId
                         pendingAuthEmail = accountEmail
+                        consentLaunchedAtMs = System.currentTimeMillis()
                         authConsentLauncher.launch(
                             IntentSenderRequest.Builder(pendingIntent.intentSender).build()
                         )
                     } catch (e: Exception) {
+                        Log.e(TAG, "Failed launching authConsentLauncher", e)
                         pendingAuthRequestId = null
                         pendingAuthEmail = null
                         emitAuthError(requestId, e)
@@ -263,12 +292,13 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         emitSyncCallback(requestId, JSONObject().apply {
                             put("ok", false)
-                            put("error", "Could not obtain Google Drive access token.")
+                            put("error", "Google Play Services returned an empty access token.")
                         })
                     }
                 }
             }
             .addOnFailureListener { e ->
+                Log.e(TAG, "authorize() failed: ${e.javaClass.simpleName}: ${e.message}", e)
                 pendingAuthRequestId = null
                 pendingAuthEmail = null
                 emitAuthError(requestId, e)
@@ -277,28 +307,51 @@ class MainActivity : AppCompatActivity() {
 
     private fun emitAuthError(requestId: String, e: Exception) {
         val statusCode = if (e is ApiException) e.statusCode else -1
-        if (statusCode == CommonStatusCodes.CANCELED || statusCode == 12501) {
+        val rawMsg = e.localizedMessage ?: e.message ?: "Google Account authorization failed"
+        Log.e(TAG, "emitAuthError statusCode=$statusCode msg=$rawMsg")
+
+        // Explicit user cancellation (12501 or Play Services "[16] Cancelled by user")
+        val isExplicitUserCancel = statusCode == 12501 ||
+            (statusCode == CommonStatusCodes.CANCELED &&
+                (rawMsg.contains("Cancelled by user", ignoreCase = true) ||
+                    rawMsg.contains("Canceled by user", ignoreCase = true)))
+        if (isExplicitUserCancel) {
             emitSyncCallback(requestId, JSONObject().apply {
                 put("ok", false)
                 put("cancelled", true)
             })
             return
         }
+
+        val sha1 = getAppSigningSha1()
+        // Play Services returns 10 (DEVELOPER_ERROR), 8 (INTERNAL_ERROR), 28444, or non-user-cancel 16
+        // when the Android OAuth Client ID (package + SHA-1) or OAuth Consent Screen is not registered in Google Cloud Console.
+        val isConfigError = statusCode == CommonStatusCodes.DEVELOPER_ERROR ||
+            statusCode == CommonStatusCodes.INTERNAL_ERROR ||
+            statusCode == CommonStatusCodes.CANCELED ||
+            statusCode == 28444 ||
+            rawMsg.contains("not whitelisted", ignoreCase = true) ||
+            rawMsg.contains("DEVELOPER_ERROR", ignoreCase = true) ||
+            rawMsg.contains("unregistered", ignoreCase = true) ||
+            rawMsg.contains("Developer console", ignoreCase = true) ||
+            rawMsg.contains("28444")
+
         val payload = JSONObject().apply {
             put("ok", false)
             put("statusCode", statusCode)
-            if (statusCode == CommonStatusCodes.DEVELOPER_ERROR) {
+            put("rawError", rawMsg)
+            if (isConfigError) {
                 put("developerSetupRequired", true)
                 put("packageName", BuildConfig.APPLICATION_ID)
-                put("sha1", getAppSigningSha1())
+                put("sha1", sha1)
                 put(
                     "error",
-                    "Google Cloud Android OAuth registration is needed once for package ${BuildConfig.APPLICATION_ID} (SHA-1: ${getAppSigningSha1()})."
+                    "Google Play Services rejected Drive auth (code $statusCode: $rawMsg). Register Android OAuth Client ID for ${BuildConfig.APPLICATION_ID} in Google Cloud Console."
                 )
             } else if (statusCode == CommonStatusCodes.NETWORK_ERROR) {
                 put("error", "Offline — your logs are saved safely on-device and will auto-sync when online.")
             } else {
-                put("error", e.localizedMessage ?: "Google Account sign-in failed (code $statusCode).")
+                put("error", "Google Drive sync error (code $statusCode): $rawMsg")
             }
         }
         emitSyncCallback(requestId, payload)
@@ -344,7 +397,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun emitSyncCallback(requestId: String, payload: JSONObject) {
         runOnUiThread {
-            val js = "window.__picuAndroidSyncCallback && window.__picuAndroidSyncCallback(${JSONObject.quote(requestId)}, $payload);"
+            val js = "window.__picuAndroidSyncCallback && window.__picuAndroidSyncCallback(${JSONObject.quote(requestId)}, JSON.parse(${JSONObject.quote(payload.toString())}));"
             webView.evaluateJavascript(js, null)
         }
     }
@@ -567,12 +620,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        /**
-         * WhatsApp-style native Android Google Account backup authorization:
-         * - pickAccount=true: opens native Google Account picker on the device, then requests 1-click Drive permission
-         * - pickAccount=false & interactive=false: silently refreshes Drive token for background auto-sync on every change
-         * - pickAccount=false & interactive=true: refreshes token for saved account (shows consent only if needed)
-         */
         @JavascriptInterface
         fun authorizeGoogleAccount(
             requestId: String,
@@ -584,8 +631,9 @@ class MainActivity : AppCompatActivity() {
                 val targetEmail = savedEmail.trim().ifBlank {
                     authPrefs.getString(KEY_GOOGLE_EMAIL, "") ?: ""
                 }
+                Log.i(TAG, "authorizeGoogleAccount req=$requestId pick=$pickAccount interactive=$interactive hasTarget=${targetEmail.isNotBlank()}")
 
-                if (pickAccount || (targetEmail.isBlank() && interactive)) {
+                if (pickAccount) {
                     pendingAuthRequestId = requestId
                     pendingAuthEmail = null
                     try {

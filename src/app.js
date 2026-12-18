@@ -195,10 +195,18 @@ function getAndroidMaterialColors() {
 }
 
 // ================= APP VERSION & CHANGELOG =================
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.0.1';
 const GITHUB_REPO = 'ashwanikoul/picu-logbook';
 
 const VERSION_HISTORY = [
+  {
+    version: '2.0.1',
+    date: '18 Dec 2026',
+    highlights: [
+      'Fixed silent Google Account authorization failure on Android (surfaces Play Services status codes & setup diagnostics instead of swallowing code 16 / instant cancel)',
+      'Direct 1-step Google Play Services account & Drive permission flow on initial connect, with explicit account switcher on Change Account'
+    ]
+  },
   {
     version: '2.0.0',
     date: '18 Dec 2026',
@@ -1259,7 +1267,9 @@ function renderAccount() {
           ${state.androidAuthSetupInfo ? `
             <div class="info-banner warning" style="margin-top:12px;flex-direction:column;align-items:stretch;gap:8px">
               <div style="font-size:12.5px;line-height:1.45">
-                <strong>One-time Google Cloud Registration Needed (Code 10):</strong> Register this app&apos;s Android OAuth client once in Google Cloud Console (enable <strong>Google Drive API</strong> → <strong>Credentials → Create OAuth Client ID → Android</strong>):
+                <strong>Google Cloud Registration Required${state.androidAuthSetupInfo.statusCode ? ` (Code ${esc(state.androidAuthSetupInfo.statusCode)})` : ''}:</strong>
+                ${state.androidAuthSetupInfo.rawError ? `<div style="margin-top:3px;opacity:0.85">${esc(state.androidAuthSetupInfo.rawError)}</div>` : ''}
+                <div style="margin-top:4px">Register this app once in <strong>Google Cloud Console</strong> (enable <strong>Google Drive API</strong> → <strong>OAuth Consent Screen</strong> → add your Gmail as Test User → <strong>Credentials → Create OAuth Client ID → Android</strong>):</div>
               </div>
               <div class="code-box">
                 <span>${esc(state.androidAuthSetupInfo.packageName)}</span>
@@ -2432,11 +2442,12 @@ document.addEventListener('click', async (e) => {
     state.tab = 'account';
     render();
     window.scrollTo({ top: 0, behavior: 'instant' });
-  } else if (action === 'android-google-connect' || action === 'android-google-switch') {
+  } else if (action === 'android-google-connect') {
     state.modal = null;
     try {
+      // First connect uses native Play Services AuthorizationClient directly (1-step account + Drive consent!)
       const res = await runWithSyncSpinner(() =>
-        syncWithGoogleDrive({ interactive: true, pickAccount: true })
+        syncWithGoogleDrive({ interactive: true, pickAccount: false })
       );
       state.androidAuthSetupInfo = null;
       showToast(`Google Drive backup active (+${res.added} restored, synced)`, 'success');
@@ -2444,11 +2455,36 @@ document.addEventListener('click', async (e) => {
       if (err.developerSetupRequired) {
         state.androidAuthSetupInfo = {
           packageName: err.packageName || 'com.piculogbook.app',
-          sha1: err.sha1 || ''
+          sha1: err.sha1 || '',
+          statusCode: err.statusCode || 10,
+          rawError: err.rawError || err.message || ''
         };
         state.tab = 'account';
         render();
-        showToast('One-time Google Cloud registration needed (see Backup & Storage)', 'error');
+        showToast('Google Cloud Android registration needed (see Backup & Storage)', 'error');
+      } else if (err.message !== 'Cancelled') {
+        showToast(err.message, 'error');
+      }
+    }
+  } else if (action === 'android-google-switch') {
+    state.modal = null;
+    try {
+      const res = await runWithSyncSpinner(() =>
+        syncWithGoogleDrive({ interactive: true, pickAccount: true })
+      );
+      state.androidAuthSetupInfo = null;
+      showToast(`Switched Google Account & synced (+${res.added} restored)`, 'success');
+    } catch (err) {
+      if (err.developerSetupRequired) {
+        state.androidAuthSetupInfo = {
+          packageName: err.packageName || 'com.piculogbook.app',
+          sha1: err.sha1 || '',
+          statusCode: err.statusCode || 10,
+          rawError: err.rawError || err.message || ''
+        };
+        state.tab = 'account';
+        render();
+        showToast('Google Cloud Android registration needed (see Backup & Storage)', 'error');
       } else if (err.message !== 'Cancelled') {
         showToast(err.message, 'error');
       }
@@ -2465,11 +2501,13 @@ document.addEventListener('click', async (e) => {
       if (err.developerSetupRequired) {
         state.androidAuthSetupInfo = {
           packageName: err.packageName || 'com.piculogbook.app',
-          sha1: err.sha1 || ''
+          sha1: err.sha1 || '',
+          statusCode: err.statusCode || 10,
+          rawError: err.rawError || err.message || ''
         };
         state.tab = 'account';
         render();
-        showToast('One-time Google Cloud registration needed (see Backup & Storage)', 'error');
+        showToast('Google Cloud Android registration needed (see Backup & Storage)', 'error');
       } else if (err.message !== 'Cancelled') {
         showToast(err.message, 'error');
       }

@@ -114,7 +114,7 @@ export async function buildSyncPayload() {
   ]);
   return {
     format: 'picu-logbook-v1',
-    appVersion: '2.0.0',
+    appVersion: '2.0.1',
     exportedAt: new Date().toISOString(),
     profile: {
       name: profile.name,
@@ -261,6 +261,8 @@ export async function connectAndroidGoogleAccount({ pickAccount = false, interac
   }
   if (!res.ok || !res.accessToken) {
     const err = new Error(res.error || 'Could not authorize Google Account.');
+    err.statusCode = res.statusCode;
+    err.rawError = res.rawError || '';
     if (res.developerSetupRequired) {
       err.developerSetupRequired = true;
       err.packageName = res.packageName || nativeInfo.packageName;
