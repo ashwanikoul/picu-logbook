@@ -3,7 +3,6 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Android 12+ Material You Dynamic Background -->
     <path
         android:fillColor="@android:color/system_accent1_600"
         android:pathData="M0,0 H108 V108 H0 Z" />

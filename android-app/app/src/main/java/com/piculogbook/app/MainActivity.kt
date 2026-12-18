@@ -3,6 +3,7 @@ package com.piculogbook.app
 import android.accounts.Account
 import android.accounts.AccountManager
 import android.annotation.SuppressLint
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -57,6 +58,21 @@ class MainActivity : AppCompatActivity() {
         private const val KEY_ACCESS_TOKEN = "access_token"
         private const val KEY_TOKEN_EXPIRY = "token_expiry"
 
+        private const val PREFS_UI = "picu_ui_prefs"
+        private const val KEY_PENDING_ICON = "pending_icon_theme"
+        private const val KEY_ACTIVE_ICON = "active_icon_theme"
+
+        private val ICON_ALIASES = linkedMapOf(
+            "teal" to "com.piculogbook.app.LauncherTeal",
+            "ocean" to "com.piculogbook.app.LauncherOcean",
+            "indigo" to "com.piculogbook.app.LauncherIndigo",
+            "emerald" to "com.piculogbook.app.LauncherEmerald",
+            "rose" to "com.piculogbook.app.LauncherRose",
+            "amber" to "com.piculogbook.app.LauncherAmber",
+            "slate" to "com.piculogbook.app.LauncherSlate",
+            "material" to "com.piculogbook.app.LauncherMaterial"
+        )
+
         private val DRIVE_SCOPES = listOf(
             Scope("https://www.googleapis.com/auth/drive.file"),
             Scope("https://www.googleapis.com/auth/userinfo.email"),
@@ -77,6 +93,10 @@ class MainActivity : AppCompatActivity() {
 
     private val authPrefs by lazy {
         getSharedPreferences(PREFS_OAUTH, Context.MODE_PRIVATE)
+    }
+
+    private val uiPrefs by lazy {
+        getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE)
     }
 
     private val fileChooserLauncher = registerForActivityResult(
@@ -625,6 +645,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun setAppIconTheme(themeKey: String) {
+            val normalized = themeKey.trim().lowercase().let {
+                if (ICON_ALIASES.containsKey(it)) it else "teal"
+            }
+            uiPrefs.edit().putString(KEY_PENDING_ICON, normalized).apply()
+        }
+
+        @JavascriptInterface
         fun authorizeGoogleAccount(
             requestId: String,
             savedEmail: String,
@@ -785,6 +813,42 @@ class MainActivity : AppCompatActivity() {
                 pWebView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
             }
         }
+    }
+
+    private fun applyPendingAppIconIfNeeded() {
+        val desired = uiPrefs.getString(KEY_PENDING_ICON, null) ?: return
+        val targetClassName = ICON_ALIASES[desired] ?: return
+        val current = uiPrefs.getString(KEY_ACTIVE_ICON, "teal") ?: "teal"
+        if (desired == current) return
+
+        try {
+            val pm = packageManager
+            // Enable the newly chosen launcher alias first so the app always has an active launcher entry
+            pm.setComponentEnabledSetting(
+                ComponentName(this, targetClassName),
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP
+            )
+            // Disable all other launcher aliases
+            for ((key, className) in ICON_ALIASES) {
+                if (key != desired) {
+                    pm.setComponentEnabledSetting(
+                        ComponentName(this, className),
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP
+                    )
+                }
+            }
+            uiPrefs.edit().putString(KEY_ACTIVE_ICON, desired).apply()
+            Log.i(TAG, "Updated Android launcher icon theme to '$desired'")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to update launcher icon theme to '$desired': ${e.message}")
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        applyPendingAppIconIfNeeded()
     }
 
     override fun onDestroy() {

@@ -195,10 +195,28 @@ function getAndroidMaterialColors() {
 }
 
 // ================= APP VERSION & CHANGELOG =================
-const APP_VERSION = '2.0.3';
+const APP_VERSION = '2.1.0';
 const GITHUB_REPO = 'ashwanikoul/picu-logbook';
 
+const PRESET_ROLES = [
+  'PICU Trainee',
+  'PICU Grid Trainee',
+  'ST4-ST8 Registrar',
+  'PICU Clinical Fellow',
+  'PICU Consultant',
+  'ANP / Retrieval Practitioner'
+];
+
 const VERSION_HISTORY = [
+  {
+    version: '2.1.0',
+    date: '18 Dec 2026',
+    highlights: [
+      'Added Custom Role field in Clinician Profile so any grade, fellowship, or specialty role can be entered and printed on ARCP portfolios',
+      'Dynamic app icon colour on Android & web now updates automatically to reflect the UI theme chosen on last use',
+      'Added GitHub Actions CI/CD workflow for automated signed Google Play Store publishing'
+    ]
+  },
   {
     version: '2.0.3',
     date: '18 Dec 2026',
@@ -492,12 +510,33 @@ function applyTheme() {
   rootStyle.setProperty('--logo-end', logoEnd);
   rootStyle.setProperty('--logo-o', logoO);
 
-  // Dynamically recolor the browser tab SVG favicon to match chosen accent
+  // Dynamically recolor browser SVG favicon + PNG/Apple-touch icons to match chosen accent
   try {
     const favSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${logoStart}"/><stop offset="100%" stop-color="${logoEnd}"/></linearGradient><clipPath id="c"><rect width="100" height="100" rx="26"/></clipPath></defs><g clip-path="url(#c)"><rect width="100" height="100" fill="url(#g)"/><circle cx="88" cy="10" r="38" fill="#fff" fill-opacity="0.16"/><circle cx="12" cy="94" r="42" fill="#000" fill-opacity="0.2"/><path fill="#fff" d="M17,26.5 H22.2 V43.8 H31.2 V48.5 H17 Z"/><circle cx="46.2" cy="37.5" r="8.6" fill="none" stroke="${logoO}" stroke-width="5.2"/><path fill="none" stroke="#fff" stroke-width="5.2" d="M78.3,32.2 A8.6,8.6 0 1 0 80.06,38.25"/><rect x="72" y="36.4" width="10.6" height="4.2" rx="0.6" fill="#fff"/><path fill="none" stroke="#fff" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" d="M18.2,56.5 V73.8 M18.2,56.5 H23.6 A4.25,4.25 0 0 1 23.6,65 H18.2 M24,65 A4.4,4.4 0 0 1 24,73.8 H18.2"/><circle cx="40.5" cy="65.15" r="7.9" fill="none" stroke="#fff" stroke-width="2.15"/><circle cx="60.8" cy="65.15" r="7.9" fill="none" stroke="#fff" stroke-width="2.15"/><path fill="none" stroke="#fff" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" d="M73.6,56.5 V73.8 M82,56.5 L73.6,66 M76.2,63.1 L82,73.8"/></g></svg>`;
+    const svgDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(favSvg)}`;
     const favLink = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
     if (favLink) {
-      favLink.setAttribute('href', `data:image/svg+xml;charset=utf-8,${encodeURIComponent(favSvg)}`);
+      favLink.setAttribute('href', svgDataUrl);
+    }
+    if (!isAndroidApp()) {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = 192;
+          canvas.height = 192;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, 192, 192);
+            const pngUrl = canvas.toDataURL('image/png');
+            const pngLink = document.querySelector('link[rel="icon"][type="image/png"]');
+            if (pngLink) pngLink.setAttribute('href', pngUrl);
+            const appleLink = document.querySelector('link[rel="apple-touch-icon"]');
+            if (appleLink) appleLink.setAttribute('href', pngUrl);
+          }
+        } catch (_) {}
+      };
+      img.src = svgDataUrl;
     }
   } catch (_) {}
 
@@ -509,6 +548,12 @@ function applyTheme() {
   try {
     if (window.AndroidBridge && typeof window.AndroidBridge.setStatusBarColor === 'function') {
       window.AndroidBridge.setStatusBarColor(statusHex, isDark);
+    }
+    if (window.AndroidBridge && typeof window.AndroidBridge.setAppIconTheme === 'function') {
+      const iconKey = s.materialSync
+        ? 'material'
+        : (COLOR_PALETTES[s.accentColor] ? s.accentColor : 'teal');
+      window.AndroidBridge.setAppIconTheme(iconKey);
     }
   } catch (_) {}
 }
@@ -1172,6 +1217,11 @@ function renderAppearanceControls() {
           </button>
         `).join('')}
       </div>
+      ${isAndroidApp() ? `
+        <p style="font-size:11.5px;color:var(--text-muted);margin:8px 0 0">
+          App launcher icon updates automatically to match your last chosen theme colour when you leave the app.
+        </p>
+      ` : ''}
     </div>
   `;
 }
@@ -1451,11 +1501,16 @@ function renderAccount() {
         </div>
         <div class="field-wrap">
           <label class="field-label">Grade / Role</label>
-          <select class="select" name="role">
-            ${['PICU Trainee', 'PICU Grid Trainee', 'ST4-ST8 Registrar', 'PICU Clinical Fellow', 'PICU Consultant', 'ANP / Retrieval Practitioner'].map((r) => `
+          <select class="select" name="rolePreset" id="profile-role-preset">
+            ${PRESET_ROLES.map((r) => `
               <option value="${r}" ${p.role === r ? 'selected' : ''}>${r}</option>
             `).join('')}
+            <option value="__custom__" ${p.role && !PRESET_ROLES.includes(p.role) ? 'selected' : ''}>Custom role…</option>
           </select>
+        </div>
+        <div class="field-wrap" id="profile-custom-role-wrap" style="${p.role && !PRESET_ROLES.includes(p.role) ? '' : 'display:none'}">
+          <label class="field-label">Custom Role</label>
+          <input class="input" id="profile-custom-role" name="customRole" placeholder="e.g. ST3 Paediatrics, ECMO Fellow" value="${esc(p.role && !PRESET_ROLES.includes(p.role) ? p.role : '')}" ${p.role && !PRESET_ROLES.includes(p.role) ? 'required' : ''} />
         </div>
         <div class="field-wrap">
           <label class="field-label">Hospital / PICU Unit</label>
@@ -2670,6 +2725,18 @@ document.addEventListener('change', async (e) => {
     return;
   }
 
+  if (el.id === 'profile-role-preset') {
+    const isCustom = el.value === '__custom__';
+    const wrap = document.getElementById('profile-custom-role-wrap');
+    const input = document.getElementById('profile-custom-role');
+    if (wrap) wrap.style.display = isCustom ? '' : 'none';
+    if (input) {
+      input.required = isCustom;
+      if (isCustom) input.focus();
+    }
+    return;
+  }
+
   if (el.id === 'toggle-autosync') {
     await saveSyncConfig({ autoSync: el.checked });
     state.syncConfig = { ...state.syncConfig, autoSync: el.checked };
@@ -2742,9 +2809,16 @@ document.addEventListener('submit', async (e) => {
   } else if (e.target.id === 'profile-form') {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const rolePreset = String(fd.get('rolePreset') || 'PICU Trainee');
+    const customRole = String(fd.get('customRole') || '').trim();
+    if (rolePreset === '__custom__' && !customRole) {
+      showToast('Please enter your custom role', 'error');
+      document.getElementById('profile-custom-role')?.focus();
+      return;
+    }
     await saveProfile({
       name: String(fd.get('name') || '').trim(),
-      role: String(fd.get('role') || 'PICU Trainee'),
+      role: rolePreset === '__custom__' ? customRole : rolePreset,
       unit: String(fd.get('unit') || '').trim(),
       trainingId: String(fd.get('trainingId') || '').trim()
     });

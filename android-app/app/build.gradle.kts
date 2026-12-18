@@ -12,6 +12,8 @@ val keystoreProps = Properties().apply {
         load(FileInputStream(keystorePropsFile))
     }
 }
+val ciKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+val hasReleaseSigning = keystorePropsFile.exists() || (!ciKeystorePath.isNullOrBlank() && file(ciKeystorePath).exists())
 
 android {
     namespace = "com.piculogbook.app"
@@ -21,8 +23,8 @@ android {
         applicationId = "com.piculogbook.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 16
-        versionName = "2.0.3"
+        versionCode = 17
+        versionName = "2.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -32,12 +34,19 @@ android {
     }
 
     signingConfigs {
-        if (keystorePropsFile.exists()) {
+        if (hasReleaseSigning) {
             create("release") {
-                storeFile = file(keystoreProps.getProperty("storeFile"))
-                storePassword = keystoreProps.getProperty("storePassword")
-                keyAlias = keystoreProps.getProperty("keyAlias")
-                keyPassword = keystoreProps.getProperty("keyPassword")
+                if (keystorePropsFile.exists()) {
+                    storeFile = file(keystoreProps.getProperty("storeFile"))
+                    storePassword = keystoreProps.getProperty("storePassword")
+                    keyAlias = keystoreProps.getProperty("keyAlias")
+                    keyPassword = keystoreProps.getProperty("keyPassword")
+                } else {
+                    storeFile = file(ciKeystorePath!!)
+                    storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+                    keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: ""
+                    keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: ""
+                }
                 enableV1Signing = true
                 enableV2Signing = true
                 enableV3Signing = true
@@ -49,7 +58,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            if (keystorePropsFile.exists()) {
+            if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
             proguardFiles(
