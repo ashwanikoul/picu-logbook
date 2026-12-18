@@ -34,6 +34,7 @@ A fast, offline-first **Pediatric Intensive Care Unit (PICU) Clinical Logbook** 
 ## Installing on iPhone, Android & Desktop
 
 ### Option 1 — Use Over HTTPS (iOS, Android & Desktop)
+ install from playstore join internal testers https://play.google.com/store/apps/details?id=com.piculogbook.app
 Open **https://ashwanikoul.github.io/picu-logbook/**:
 - **iPhone / iPad (Safari):** Tap **Share** → **Add to Home Screen** (runs full-screen & offline).
 - **Android (Chrome):** Tap **Install App** / **Add to Home screen**.
